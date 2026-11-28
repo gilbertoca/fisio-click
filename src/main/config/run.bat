@@ -6,9 +6,11 @@ title Fisio
 rem Executa o sistema a partir desta pasta (%~dp0).
 rem Estrutura esperada:
 rem   fisio.jar
-rem   application.properties
 rem   jdk-17...\bin\java.exe   (ou JAVA_HOME/PATH)
 rem   data\                    (banco e certificado iniciais, ja vem no pacote)
+rem     application.properties
+rem     data/fisio.mv.db
+rem     data/fisio.p12
 rem
 rem Para outra porta, descomente a linha abaixo:
 rem set "PORT=8081"
@@ -36,7 +38,7 @@ if not defined JAVA_BIN (
     exit /b 1
 )
 
-if not defined JAVA_OPTS set "JAVA_OPTS=-Dfile.encoding=UTF-8"
+if not defined JAVA_OPTS set "JAVA_OPTS=-Dfile.encoding=UTF-8 -Xmx512m"
 
 echo Iniciando Fisio com: "%JAVA_BIN%"
 "%JAVA_BIN%" %JAVA_OPTS% -jar "fisio.jar"
