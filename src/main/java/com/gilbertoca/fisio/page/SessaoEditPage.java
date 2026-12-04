@@ -2,11 +2,13 @@ package com.gilbertoca.fisio.page;
 
 import com.gilbertoca.fisio.model.Cliente;
 import com.gilbertoca.fisio.model.Modalidade;
+import com.gilbertoca.fisio.model.PlanoTratamento;
 import com.gilbertoca.fisio.model.Profissional;
 import com.gilbertoca.fisio.model.Sessao;
 import com.gilbertoca.fisio.model.enums.PagamentoOrigem;
 import com.gilbertoca.fisio.model.enums.SessaoTipo;
 import com.gilbertoca.fisio.service.ModalidadeService;
+import com.gilbertoca.fisio.service.PlanoTratamentoService;
 import com.gilbertoca.fisio.service.SessaoService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -45,9 +47,16 @@ public class SessaoEditPage extends AuthenticatedPage {
     final TextField selectHorario = new TextField("selectHorario", "Horário (HH:mm):", true);
     final Select selectTipo = new Select("selectTipo", "Tipo de Sessão:", true);
     final Select selectPagamentoOrigem = new Select("selectPagamentoOrigem", "Origem do Pagamento:", true);
+    /**
+     * Plano de tratamento do ciclo (opcional): sessão avulsa pode ficar sem
+     * plano (RN04). As opções são os planos ATIVOS, rotulados com o cliente e
+     * o progresso realizadas+faltas/previstas.
+     */
+    final Select selectPlano = new Select("selectPlano", "Plano de tratamento (opcional):", false);
 
     private final SessaoService sessaoService = new SessaoService();
     private final ModalidadeService modalidadeService = new ModalidadeService();
+    private final PlanoTratamentoService planoService = new PlanoTratamentoService();
 
     public SessaoEditPage() {
         form.setNoLayout(true);
@@ -64,6 +73,7 @@ public class SessaoEditPage extends AuthenticatedPage {
         form.add(selectHorario);
         form.add(selectTipo);
         form.add(selectPagamentoOrigem);
+        form.add(selectPlano);
         form.add(new Submit("save", "Salvar", this, "onSalvarClick"));
         form.add(new Submit("cancel", "Cancelar", this, "onCancelClick"));
         addControl(form);
@@ -103,6 +113,23 @@ public class SessaoEditPage extends AuthenticatedPage {
         for (PagamentoOrigem origem : PagamentoOrigem.values()) {
             selectPagamentoOrigem.add(new Option(origem.name(), origem.toString()));
         }
+
+        // Planos ATIVOS: o rótulo mostra o cliente (a agenda é de toda a
+        // clínica) e o progresso do pacote. Sessão avulsa usa a opção vazia.
+        selectPlano.getOptionList().clear();
+        selectPlano.add(new Option("", "Sem plano (avulso)"));
+        for (PlanoTratamento plano : planoService.listarAtivos()) {
+            StringBuilder rotulo = new StringBuilder();
+            if (plano.getCliente() != null) {
+                rotulo.append(plano.getCliente().getNome()).append(" — ");
+            }
+            rotulo.append(plano.getTitulo());
+            if (plano.getSessoesPrevistas() != null) {
+                rotulo.append(" (").append(plano.getSessoesConsumidas())
+                        .append('/').append(plano.getSessoesPrevistas()).append(')');
+            }
+            selectPlano.add(new Option(plano.getId().toString(), rotulo.toString()));
+        }
     }
 
     @Override
@@ -130,6 +157,24 @@ public class SessaoEditPage extends AuthenticatedPage {
                 }
                 if (sessao.getPagamentoOrigem() != null) {
                     selectPagamentoOrigem.setValue(sessao.getPagamentoOrigem().name());
+                }
+                if (sessao.getPlano() != null) {
+                    String planoId = sessao.getPlano().getId().toString();
+                    boolean naLista = false;
+                    for (Object item : selectPlano.getOptionList()) {
+                        Option opcao = (Option) item;
+                        if (planoId.equals(opcao.getValue())) {
+                            naLista = true;
+                            break;
+                        }
+                    }
+                    // Plano já encerrado (edição de histórico): mantém a opção
+                    // para não desvincular a sessão sem querer.
+                    if (!naLista) {
+                        selectPlano.add(new Option(planoId, sessao.getPlano().getTitulo()
+                                + " (" + sessao.getPlano().getSituacao() + ")"));
+                    }
+                    selectPlano.setValue(planoId);
                 }
             }
         }
@@ -176,6 +221,17 @@ public class SessaoEditPage extends AuthenticatedPage {
         Modalidade modalidade = new Modalidade();
         modalidade.setId(modalidadeId);
         sessao.setModalidade(modalidade);
+
+        // Plano de tratamento opcional: validação de existência/atividade e
+        // de vínculo com o mesmo cliente fica no SessaoService.
+        Integer planoId = parseId(selectPlano.getValue());
+        if (planoId != null) {
+            PlanoTratamento plano = new PlanoTratamento();
+            plano.setId(planoId);
+            sessao.setPlano(plano);
+        } else {
+            sessao.setPlano(null);
+        }
 
         int duracaoMinutos = 50; // fallback consistente com o default do banco
         Modalidade modalidadeCarregada = modalidadeService.get(modalidadeId);

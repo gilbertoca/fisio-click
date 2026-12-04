@@ -82,6 +82,7 @@ public class Sql2oAgendaDeepGraphTest {
                 .addParameter("clienteNome", (Object) null)
                 .addParameter("profissionalNome", (Object) null) // sem filtro: todos os registros
                 .addParameter("modalidadeNome", (Object) null)
+                .addParameter("planoTitulo", (Object) null)
                 .addParameter("tipoExato", (Object) null)
                 .addParameter("tipoLike", (Object) null)
                 .addParameter("situacaoExato", (Object) null)

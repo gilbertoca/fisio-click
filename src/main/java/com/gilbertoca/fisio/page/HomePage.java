@@ -16,7 +16,7 @@ import org.apache.click.dataprovider.DataProvider;
  * (AGENDADA/CONFIRMADA), as recém-criadas primeiro → Agenda (SessaoViewPage).</li>
  * <li><b>Atendimento</b> (profissional): últimos atendimentos com registro
  * iniciado — EM_ANDAMENTO em curso e REALIZADAS recentes → Meus Atendimentos
- * (SessaoProntuarioViewPage).</li>
+ * (SessaoAtendimentoViewPage).</li>
  * </ul>
  *
  * Tables enxutas: sem filtro e sem ordenação (nada a encaminhar ao service);

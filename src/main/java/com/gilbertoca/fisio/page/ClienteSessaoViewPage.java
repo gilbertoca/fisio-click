@@ -1,8 +1,10 @@
 package com.gilbertoca.fisio.page;
 
 import com.gilbertoca.fisio.model.Cliente;
+import com.gilbertoca.fisio.model.Prontuario;
 import com.gilbertoca.fisio.model.Sessao;
 import com.gilbertoca.fisio.service.ClienteService;
+import com.gilbertoca.fisio.service.ProntuarioService;
 import com.gilbertoca.fisio.service.SessaoService;
 import java.util.List;
 import org.apache.click.control.AbstractLink;
@@ -28,7 +30,7 @@ import org.apache.click.util.Bindable;
  * DataProvider — lê o cliente carregado no onGet no momento do render.
  *
  * Coluna de ações: um único link Visualizar por linha, SEM lógica por
- * situação — o destino (SessaoProntuarioEditPage, a sala de atendimento) já
+ * situação — o destino (SessaoAtendimentoEditPage, a sala de atendimento) já
  * se adapta ao estado da sessão: painel de conferência (AGENDADA), registro
  * em edição (EM_ANDAMENTO) ou histórico readonly (terminais).
  */
@@ -41,13 +43,16 @@ public class ClienteSessaoViewPage extends AuthenticatedPage {
 
     private final ClienteService clienteService = new ClienteService();
     private final SessaoService sessaoService = new SessaoService();
+    private final ProntuarioService prontuarioService = new ProntuarioService();
 
     private final Form formTable = new Form("formTable");
     private final Table table = new Table("table");
-    private final PageLink verLink = new PageLink("ver", "Visualizar", SessaoProntuarioEditPage.class);
+    private final PageLink verLink = new PageLink("ver", "Visualizar", SessaoAtendimentoEditPage.class);
 
     /** Cliente carregado no onGet: base do painel e do provider da tabela. */
     private Cliente cliente;
+    /** Prontuário permanente do cliente (null enquanto não houver dado clínico). */
+    private Prontuario prontuario;
 
     public ClienteSessaoViewPage() {
         formTable.setNoLayout(true);
@@ -117,7 +122,9 @@ public class ClienteSessaoViewPage extends AuthenticatedPage {
         if (cliente == null) {
             // id inexistente na URL: sem painel, sem tabela — de volta à lista
             setRedirect(ClienteViewPage.class);
+            return;
         }
+        prontuario = prontuarioService.getByCliente(id);
     }
 
     @Override
@@ -125,6 +132,11 @@ public class ClienteSessaoViewPage extends AuthenticatedPage {
         super.onRender();
         if (cliente != null) {
             addModel("cliente", cliente);
+            if (prontuario != null) {
+                addModel("prontuario", prontuario);
+            }
+            addModel("podeEditarProntuario", Boolean.valueOf(
+                    temPermissao("prontuario:editar") || temPermissao("prontuario:adicionar")));
         }
     }
 

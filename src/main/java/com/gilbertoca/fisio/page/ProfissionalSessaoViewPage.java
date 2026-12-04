@@ -29,7 +29,7 @@ import org.apache.click.util.Bindable;
  * profissional carregado no onGet no momento do render.
  *
  * Coluna de ações: um único link Visualizar por linha, SEM lógica por
- * situação — o destino (SessaoProntuarioEditPage, a sala de atendimento) já
+ * situação — o destino (SessaoAtendimentoEditPage, a sala de atendimento) já
  * se adapta ao estado da sessão: painel de conferência (AGENDADA), registro
  * em edição (EM_ANDAMENTO) ou histórico readonly (terminais).
  */
@@ -45,7 +45,7 @@ public class ProfissionalSessaoViewPage extends AuthenticatedPage {
 
     private final Form formTable = new Form("formTable");
     private final Table table = new Table("table");
-    private final PageLink verLink = new PageLink("ver", "Visualizar", SessaoProntuarioEditPage.class);
+    private final PageLink verLink = new PageLink("ver", "Visualizar", SessaoAtendimentoEditPage.class);
 
     /** Profissional carregado no onGet: base do painel e do provider. */
     private Profissional profissional;

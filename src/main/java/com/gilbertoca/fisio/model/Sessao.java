@@ -33,6 +33,12 @@ public class Sessao implements Serializable {
     private Cliente cliente;
     private Profissional profissional;
     private Modalidade modalidade;
+    /**
+     * Plano de tratamento do ciclo (opcional): sessões avulsas de massoterapia
+     * ou drenagem podem ficar sem plano (RN04). O plano agrupa as sessões do
+     * pacote/mensalidade e é a origem do contador realizadas/previstas.
+     */
+    private PlanoTratamento plano;
     private List<SessaoProcedimento> procedimentos = new ArrayList<>();
 
     public Sessao() {this.situacao = SessaoSituacao.AGENDADA;}
@@ -72,6 +78,9 @@ public class Sessao implements Serializable {
     public Modalidade getModalidade() { return modalidade; }
     public Integer getModalidadeId() { return this.modalidade != null ? this.modalidade.getId() : null; }
     public void setModalidade(Modalidade modalidade) { this.modalidade = modalidade; }
+    public PlanoTratamento getPlano() { return plano; }
+    public Integer getPlanoId() { return this.plano != null ? this.plano.getId() : null; }
+    public void setPlano(PlanoTratamento plano) { this.plano = plano; }
 
     /**
      * Roteiro de condutas do atendimento (sessao_procedimento): coleção

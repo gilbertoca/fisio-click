@@ -32,7 +32,7 @@ import org.apache.click.util.HtmlStringBuffer;
  * sessão: Editar somente para a fila e Excluir (desfazer agendamento) somente
  * para AGENDADA. Atender NÃO está nesta tela — a recepção organiza o
  * agendamento; o acesso à sala de atendimento fica na lista do profissional
- * (SessaoProntuarioViewPage). Links não aplicáveis à linha são desativados via
+ * (SessaoAtendimentoViewPage). Links não aplicáveis à linha são desativados via
  * AbstractLink.setDisabled (renderizam <span class="disabled">) — ver
  * aplicavel().
  */
@@ -78,6 +78,12 @@ public class SessaoViewPage extends AuthenticatedPage {
         modalidadeCol.setFilterBy("modalidade.nome");
         table.addColumn(modalidadeCol);
 
+        // Plano de tratamento do ciclo (vazio = sessão avulsa). O filtro usa
+        // a mesma chave que o service lê em listarAgendaFiltrada.
+        Column planoCol = new Column("plano.titulo", "Plano");
+        planoCol.setFilterBy("plano.titulo");
+        table.addColumn(planoCol);
+
         Select tipoSelect = new Select();
         tipoSelect.add(new Option("", "Todos"));
         for (SessaoTipo tipo : SessaoTipo.values()) {
@@ -106,7 +112,7 @@ public class SessaoViewPage extends AuthenticatedPage {
         // canônico do Click: coluna de ações nunca é ordenável.
         actionsCol.setSortable(false);
         AbstractLink[] links = new AbstractLink[]{editLink, deleteLink};
-        // Mesma mecânica de SessaoProntuarioViewPage: o LinkDecorator
+        // Mesma mecânica de SessaoAtendimentoViewPage: o LinkDecorator
         // reutiliza as MESMAS instâncias de link em todas as linhas, então o
         // estado por linha é aplicado em renderActionLinks — setDisabled é o
         // mecanismo nativo do AbstractLink (desativado renderiza

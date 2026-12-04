@@ -30,7 +30,7 @@ import org.apache.click.util.HtmlStringBuffer;
  * derivado do papel no login. Filtros em todas as colunas de dados (data/hora,
  * cliente, profissional, modalidade, tipo e situação), encaminhados ao service
  * (sessaoService.listarAgendaFiltrada(table.getFilters())). O filtro do cliente
- * é feito na sala, na página de atendimento (SessaoProntuarioEditPage).
+ * é feito na sala, na página de atendimento (SessaoAtendimentoEditPage).
  *
  * Coluna de ações via LinkDecorator (click-extras), dirigida pela situação da
  * sessão: Atender para fila + EM_ANDAMENTO, Editar somente para a fila,
@@ -40,7 +40,7 @@ import org.apache.click.util.HtmlStringBuffer;
  * sessões em atendimento ou realizadas têm registro clínico associado; a
  * recepção lida com cancelamento/estorno na agenda (SessaoViewPage).
  */
-public class SessaoProntuarioViewPage extends AuthenticatedPage {
+public class SessaoAtendimentoViewPage extends AuthenticatedPage {
 
     private static final long serialVersionUID = 1L;
 
@@ -51,13 +51,13 @@ public class SessaoProntuarioViewPage extends AuthenticatedPage {
 
     private final Form formTable = new Form("formTable");
     private final Table table = new Table("table");
-    private final PageLink atenderLink = new PageLink("atender", "Atender", SessaoProntuarioEditPage.class);
+    private final PageLink atenderLink = new PageLink("atender", "Atender", SessaoAtendimentoEditPage.class);
     private final PageLink editLink = new PageLink("edit", "Editar", SessaoEditPage.class);
-    private final PageLink visualizarLink = new PageLink("visualizar", "Visualizar", SessaoProntuarioEditPage.class);
+    private final PageLink visualizarLink = new PageLink("visualizar", "Visualizar", SessaoAtendimentoEditPage.class);
 
     private final SessaoService sessaoService = new SessaoService();
 
-    public SessaoProntuarioViewPage() {
+    public SessaoAtendimentoViewPage() {
         formTable.setNoLayout(true);
         table.setShowBanner(true);
         table.setSortable(true);
@@ -156,7 +156,7 @@ public class SessaoProntuarioViewPage extends AuthenticatedPage {
     /**
      * Ação disponível na linha, dirigida pela situação da sessão — mesma
      * máquina de estados do agregado (SessaoSituacao) e dos guards da sala
-     * (SessaoProntuarioEditPage/SessaoService):
+     * (SessaoAtendimentoEditPage/SessaoService):
      * <ul>
      * <li><b>Atender</b>: fila (AGENDADA/CONFIRMADA) e EM_ANDAMENTO — a sala
      * exibe o painel de conferência ou o registro em edição.</li>

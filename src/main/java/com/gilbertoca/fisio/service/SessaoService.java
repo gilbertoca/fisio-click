@@ -2,6 +2,7 @@ package com.gilbertoca.fisio.service;
 
 import com.gilbertoca.fisio.model.Cliente;
 import com.gilbertoca.fisio.model.Modalidade;
+import com.gilbertoca.fisio.model.PlanoTratamento;
 import com.gilbertoca.fisio.model.Profissional;
 import com.gilbertoca.fisio.model.Sessao;
 import com.gilbertoca.fisio.model.SessaoProcedimento;
@@ -12,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import com.gilbertoca.fisio.infra.DataSourceManager;
 import com.gilbertoca.fisio.infra.QueryLoader;
 import org.sql2o.Connection;
@@ -137,6 +139,7 @@ public class SessaoService {
                     .addParameter("clienteNome", textoOuNulo(f.get("cliente.nome")))
                     .addParameter("profissionalNome", textoOuNulo(f.get("profissional.nome")))
                     .addParameter("modalidadeNome", textoOuNulo(f.get("modalidade.nome")))
+                    .addParameter("planoTitulo", textoOuNulo(f.get("plano.titulo")))
                     .addParameter("tipoExato", tipo.exato)
                     .addParameter("tipoLike", tipo.like)
                     .addParameter("situacaoExato", situacao.exato)
@@ -261,6 +264,7 @@ public class SessaoService {
             if (sessao.getModalidade() == null || getModalidadeById(sessao.getModalidade().getId()) == null) {
                 throw new IllegalArgumentException("Operação cancelada: A Modalidade informado não existe.");
             }
+            validarPlanoDaSessao(conn, sessao);
             // Concurrency boundary validation: conflito entre modalidades e
             // capacidade de grupo da modalidade (ex.: pilates 4 pacientes)
             validarConflitoAgenda(conn, sessao, null);
@@ -277,10 +281,45 @@ public class SessaoService {
      */
     public void update(Sessao sessao) {
         try (Connection conn = DataSourceManager.getSql2o().beginTransaction()) {
+            Sessao atual = carregarContextoRegistro(conn, sessao.getId());
+            validarPlanoDaSessao(conn, sessao.getPlanoId(), sessao.getClienteId(), atual.getPlanoId());
             validarConflitoAgenda(conn, sessao, sessao.getId());
 
             conn.createQuery(QueryLoader.get("sessao.update")).bind(sessao).executeUpdate();
             conn.commit();
+        }
+    }
+
+    /**
+     * Plano vinculado à sessão, quando informado: precisa existir, estar ATIVO
+     * e pertencer ao MESMO cliente da sessão. Sessão avulsa (plano nulo) é
+     * válida (RN04). O plano é o agrupador clínico do pacote/mensalidade.
+     *
+     * Um plano já encerrado pode ser MANTIDO na edição de uma sessão histórica
+     * (planoAtualId igual ao informado); ele só não pode receber vínculo novo.
+     */
+    private void validarPlanoDaSessao(Connection conn, Sessao sessao) {
+        validarPlanoDaSessao(conn, sessao.getPlanoId(), sessao.getClienteId(), null);
+    }
+
+    private void validarPlanoDaSessao(Connection conn, Integer planoId, Integer clienteSessao,
+            Integer planoAtualId) {
+        if (planoId == null) {
+            return;
+        }
+        PlanoTratamento plano = conn.createQuery(QueryLoader.get("plano.get"))
+                .addParameter("id", planoId)
+                .executeAndFetchFirst(PlanoTratamento.class);
+        if (plano == null) {
+            throw new IllegalArgumentException("Operação cancelada: o plano de tratamento informado não existe.");
+        }
+        if (!plano.isAtivo() && !Objects.equals(planoId, planoAtualId)) {
+            throw new IllegalStateException("O plano " + plano.getTitulo()
+                    + " não está ativo e não pode receber novas sessões.");
+        }
+        if (clienteSessao != null && !Objects.equals(plano.getClienteId(), clienteSessao)) {
+            throw new IllegalStateException("O plano " + plano.getTitulo()
+                    + " pertence a outro cliente.");
         }
     }
 
@@ -407,6 +446,20 @@ public class SessaoService {
             SessaoSituacao atual = carregarSituacao(conn, sessaoId);
             validarEstadoParaRegistro(atual);
 
+            // Contexto GRAVADO: tipo, cliente e plano atuais da sessão. O
+            // plano informado no request pode ser o recém-aberto na avaliação.
+            Sessao contexto = carregarContextoRegistro(conn, sessaoId);
+            Integer planoId = sessao.getPlanoId() != null
+                    ? sessao.getPlanoId() : contexto.getPlanoId();
+            if (sessao.getPlanoId() != null) {
+                validarPlanoDaSessao(conn, sessao.getPlanoId(), contexto.getClienteId(),
+                        contexto.getPlanoId());
+                conn.createQuery(QueryLoader.get("sessao.vincularPlano"))
+                        .addParameter("id", sessaoId)
+                        .addParameter("planoId", sessao.getPlanoId())
+                        .executeUpdate();
+            }
+
             if (finalizar) {
                 if (!atual.podeTransicionarPara(SessaoSituacao.REALIZADA)) {
                     throw new IllegalStateException(
@@ -415,6 +468,11 @@ public class SessaoService {
                 if (!sessao.possuiConduta()) {
                     throw new IllegalStateException(
                             "Finalização exige a conduta registrada do paciente.");
+                }
+                // RN01: a avaliação que inicia o ciclo só conclui com plano
+                // vinculado e diagnóstico funcional preenchido.
+                if (contexto.getSessaoTipo() == SessaoTipo.AVALIACAO) {
+                    validarPlanoDaAvaliacao(conn, planoId);
                 }
             }
 
@@ -511,5 +569,37 @@ public class SessaoService {
             throw new IllegalArgumentException("Sessão informada não existe.");
         }
         return SessaoSituacao.valueOf(situacaoStr);
+    }
+
+    /** Tipo, cliente e plano GRAVADOS da sessão (contexto do atendimento). */
+    private Sessao carregarContextoRegistro(Connection conn, Integer sessaoId) {
+        Sessao contexto = conn.createQuery(QueryLoader.get("sessao.getContextoRegistro"))
+                .addParameter("id", sessaoId)
+                .executeAndFetchFirst(Sessao.class);
+        if (contexto == null) {
+            throw new IllegalArgumentException("Sessão informada não existe.");
+        }
+        return contexto;
+    }
+
+    /**
+     * RN01: uma sessão de AVALIAÇÃO que inicia o ciclo não pode ser concluída
+     * sem plano vinculado e diagnóstico funcional preenchido.
+     */
+    private void validarPlanoDaAvaliacao(Connection conn, Integer planoId) {
+        if (planoId == null) {
+            throw new IllegalStateException(
+                    "Avaliação exige um plano de tratamento vinculado (com diagnóstico funcional).");
+        }
+        PlanoTratamento plano = conn.createQuery(QueryLoader.get("plano.get"))
+                .addParameter("id", planoId)
+                .executeAndFetchFirst(PlanoTratamento.class);
+        if (plano == null) {
+            throw new IllegalStateException("O plano de tratamento vinculado não existe.");
+        }
+        if (!plano.temDiagnostico()) {
+            throw new IllegalStateException(
+                    "Avaliação exige o diagnóstico funcional do plano antes de ser concluída.");
+        }
     }
 }

@@ -1,5 +1,5 @@
 -- ============================================================================
--- FisioClin — Prontuário Permanente e Planos de Tratamento (V9)
+-- FisioClin — Prontuário Permanente e Planos de Tratamento (V8)
 -- Separa o histórico clínico fixo do paciente (prontuário) de cada ciclo
 -- de reabilitação/trauma (plano_tratamento), mantendo as sessões como
 -- evoluções diárias vinculadas ao plano.

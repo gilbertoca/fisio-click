@@ -14,7 +14,7 @@
         </div>
 
         ## Ficha resumida: mesmo quadro compacto 3x2 do agendamento na sala
-        ## (sessao-prontuario-edit.htm), dados direto do $cliente publicado em
+        ## (sessao-atendimento-edit.htm), dados direto do $cliente publicado em
         ## onRender — exibição pura, sem formulário.
         <table>
             <tbody>
@@ -42,7 +42,46 @@
         </table>
     </div>
 
-    ## Card 2: as sessões — o registro dinâmico, listagem de verdade.
+    ## Card 2: o prontuário permanente (identidade clínica do paciente).
+    ## Somente leitura aqui; a edição é a página dedicada, liberada pela
+    ## permissão prontuario:editar (recepção apenas visualiza).
+    <div class="card">
+        <div class="painel-acao">
+            #if($podeEditarProntuario)
+            <form method="get" action="$context/prontuario-edit.htm">
+                <input type="hidden" name="clienteId" value="$!cliente.id">
+                <button>#if($prontuario) Editar prontuário #else Registrar prontuário #end</button>
+            </form>
+            #end
+        </div>
+        <h2>Prontuário</h2>
+        #if($prontuario)
+        <table>
+            <tbody>
+                <tr>
+                    <th scope="row">Alergias</th><td><strong>$!prontuario.alergias</strong></td>
+                </tr>
+                <tr>
+                    <th scope="row">Medicamentos de uso contínuo</th><td>$!prontuario.medicamentosUso</td>
+                </tr>
+                <tr>
+                    <th scope="row">Comorbidades</th><td>$!prontuario.comorbidades</td>
+                </tr>
+                <tr>
+                    <th scope="row">Histórico cirúrgico</th><td>$!prontuario.historicoCirurgico</td>
+                </tr>
+                <tr>
+                    <th scope="row">Observações gerais</th><td>$!prontuario.observacoesGerais</td>
+                </tr>
+            </tbody>
+        </table>
+        #else
+        <p><small>Nenhum dado clínico registrado. O prontuário é criado sob
+        demanda, no atendimento ou no primeiro registro clínico.</small></p>
+        #end
+    </div>
+
+    ## Card 3: as sessões — o registro dinâmico, listagem de verdade.
     <div class="card">
         <h2>Sessões (agendadas e atendidas)</h2>
         $formTable

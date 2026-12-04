@@ -143,7 +143,7 @@ INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 36);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 50);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 51);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 53);
-NSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 54);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 54);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 56);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 57);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 59);

@@ -116,8 +116,8 @@ public class ClienteSessaoViewPageTest {
         assertTrue("A sessão REALIZADA deveria aparecer na tabela.",
                 html.contains("Realizada"));
         assertTrue("Cada sessão deveria ter link para a sala de atendimento.",
-                html.contains("sessao-prontuario-edit.htm?id=" + sessaoAgendadaId)
-                        && html.contains("sessao-prontuario-edit.htm?id=" + sessaoRealizadaId));
+                html.contains("sessao-atendimento-edit.htm?id=" + sessaoAgendadaId)
+                        && html.contains("sessao-atendimento-edit.htm?id=" + sessaoRealizadaId));
     }
 
     /** GET sem id navega de volta: sem painel, sem tabela. */

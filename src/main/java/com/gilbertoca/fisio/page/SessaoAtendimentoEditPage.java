@@ -1,11 +1,17 @@
 package com.gilbertoca.fisio.page;
 
+import com.gilbertoca.fisio.model.PlanoTratamento;
 import com.gilbertoca.fisio.model.Procedimento;
+import com.gilbertoca.fisio.model.Prontuario;
 import com.gilbertoca.fisio.model.Sessao;
 import com.gilbertoca.fisio.model.SessaoProcedimento;
+import com.gilbertoca.fisio.model.enums.PlanoSituacao;
 import com.gilbertoca.fisio.model.enums.ProcedimentoSituacao;
 import com.gilbertoca.fisio.model.enums.SessaoSituacao;
+import com.gilbertoca.fisio.model.enums.SessaoTipo;
+import com.gilbertoca.fisio.service.PlanoTratamentoService;
 import com.gilbertoca.fisio.service.ProcedimentoService;
+import com.gilbertoca.fisio.service.ProntuarioService;
 import com.gilbertoca.fisio.service.SessaoService;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -15,12 +21,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.apache.click.control.Checkbox;
 import org.apache.click.control.FieldSet;
 import org.apache.click.control.Form;
 import org.apache.click.control.HiddenField;
 import org.apache.click.control.Option;
 import org.apache.click.control.Submit;
 import org.apache.click.control.TextArea;
+import org.apache.click.control.TextField;
 import org.apache.click.dataprovider.DataProvider;
 import org.apache.click.extras.control.PickList;
 import org.apache.click.util.Bindable;
@@ -81,7 +89,7 @@ import org.apache.click.util.Bindable;
  * o Finalizar aparecer na mesma tela).</li>
  * </ul>
  *
- * Transição visual no template (sessao-prontuario-edit.htm): na fila da sala
+ * Transição visual no template (sessao-atendimento-edit.htm): na fila da sala
  * (AGENDADA/CONFIRMADA) sem ?editar=true o template exibe o painel de
  * conferência do agendamento (dados direto da $sessao + Iniciar/Cancelar
  * entre form.startTag()/endTag()); nos demais casos exibe o quadro de
@@ -108,7 +116,7 @@ import org.apache.click.util.Bindable;
  * POST forjado despacharia o handler, mas o guard do service rejeitaria a
  * transição ilegal.
  */
-public class SessaoProntuarioEditPage extends AuthenticatedPage {
+public class SessaoAtendimentoEditPage extends AuthenticatedPage {
 
     private static final long serialVersionUID = 1L;
 
@@ -130,13 +138,25 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
     /** Carrega o id da sessão no POST (padrão Click para tela de edição). */
     private final HiddenField idField = new HiddenField("id", Integer.class);
     private final Form form = new Form("form");
-    private final FieldSet prontuario = new FieldSet("Registro");
+    private final FieldSet registroFieldSet = new FieldSet("Registro");
 
     // Registro do atendimento: colunas registro_* da própria Sessao
     private final TextArea registroRelato = new TextArea("registroRelato", "Queixa Subjetiva (relato do cliente):", false);
     private final TextArea registroAvaliacao = new TextArea("registroAvaliacao", "Avaliação Objetiva (testes, palpação):", false);
     private final TextArea registroConduta = new TextArea("registroConduta", "Conduta / Procedimento Realizado:", false);
     private final TextArea registroOrientacoes = new TextArea("registroOrientacoes", "Plano e Orientações para Casa:", false);
+
+    /**
+     * Bloco do plano de tratamento: editável na AVALIAÇÃO (abertura do ciclo)
+     * e na REAVALIAÇÃO (renovação/alta); no TRATAMENTO o plano é contexto
+     * somente leitura. O plano agrupa as sessões do pacote/mensalidade.
+     */
+    private final FieldSet planoFieldSet = new FieldSet("Plano de tratamento");
+    private final TextField planoTitulo = new TextField("planoTitulo", "Título / queixa:", false);
+    private final TextArea planoDiagnostico = new TextArea("planoDiagnostico", "Diagnóstico funcional:", false);
+    private final TextArea planoObjetivos = new TextArea("planoObjetivos", "Objetivos terapêuticos:", false);
+    private final TextField planoSessoesPrevistas = new TextField("planoSessoesPrevistas", "Sessões previstas:", false);
+    private final Checkbox planoEncerrar = new Checkbox("planoEncerrar", "Encerrar plano (alta clínica)");
 
     /**
      * Picklist de condutas (roteiro da sessão): PickList do click-extras —
@@ -157,22 +177,35 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
 
     private final SessaoService sessaoService = new SessaoService();
     private final ProcedimentoService procedimentoService = new ProcedimentoService();
+    private final PlanoTratamentoService planoService = new PlanoTratamentoService();
+    private final ProntuarioService prontuarioService = new ProntuarioService();
 
     /** Sessao carregada no onGet/onRender: base do estado da tela. */
     private Sessao sessao;
+    /** Prontuário permanente do cliente da sessão (null se ainda não existe). */
+    private Prontuario prontuario;
+    /** Plano do ciclo (carregado completo; null em sessão avulsa). */
+    private PlanoTratamento plano;
 
-    public SessaoProntuarioEditPage() {
+    public SessaoAtendimentoEditPage() {
         form.setNoLayout(true);
 
         
         form.add(idField);
-        form.add(prontuario);
+        form.add(registroFieldSet);
+        form.add(planoFieldSet);
         
-        prontuario.add(registroRelato);
-        prontuario.add(registroAvaliacao);
-        prontuario.add(registroConduta);
-        prontuario.add(pickCondutas);
-        prontuario.add(registroOrientacoes);
+        registroFieldSet.add(registroRelato);
+        registroFieldSet.add(registroAvaliacao);
+        registroFieldSet.add(registroConduta);
+        registroFieldSet.add(pickCondutas);
+        registroFieldSet.add(registroOrientacoes);
+
+        planoFieldSet.add(planoTitulo);
+        planoFieldSet.add(planoDiagnostico);
+        planoFieldSet.add(planoObjetivos);
+        planoFieldSet.add(planoSessoesPrevistas);
+        planoFieldSet.add(planoEncerrar);
 
         // Contexto do agendamento: exibição fixa, valor vindo do servidor
         registroRelato.setCols(60);
@@ -183,6 +216,11 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
         registroConduta.setRows(5);
         registroOrientacoes.setCols(60);
         registroOrientacoes.setRows(3);
+
+        planoDiagnostico.setCols(60);
+        planoDiagnostico.setRows(3);
+        planoObjetivos.setCols(60);
+        planoObjetivos.setRows(3);
 
         // Picklist de condutas: cabeçalhos das duas listas em português
         // (esquerda = catálogo sugerido, direita = roteiro da sessão).
@@ -225,6 +263,7 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
     @Override
     public void onGet() {
         carregarSessao();
+        carregarContextoClinico();
 
         if (sessao != null) {
             // Round-trip do id no POST: o Form só processa os filhos na
@@ -236,6 +275,7 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
             registroAvaliacao.setValue(sessao.getRegistroAvaliacao());
             registroConduta.setValue(sessao.getRegistroConduta());
             registroOrientacoes.setValue(sessao.getRegistroOrientacoes());
+            popularPlanoNaTela();
         }
     }
 
@@ -255,6 +295,9 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
         if (sessao == null) {
             carregarSessao();
         }
+        // Contexto clínico sempre atualizado: no POST pós-Salvar o service
+        // devolve a sessão já com o plano vinculado; no GET veio do onGet.
+        carregarContextoClinico();
         // Modelos de exibição do template: o painel de conferência (AGENDADA)
         // desenha os dados direto da Sessao, com o horário planejado já
         // formatado pela página (formatação de dados, não lógica de negócio).
@@ -262,9 +305,47 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
             addModel("sessao", sessao);
             addModel("horario", formatarHorario(sessao.getDataHoraInicio()));
             addModel("horarioIso", formatarHorarioIso(sessao.getDataHoraInicio()));
+            if (prontuario != null) {
+                addModel("prontuario", prontuario);
+            }
+            if (plano != null) {
+                addModel("plano", plano);
+            }
+            addModel("planoEditavel", Boolean.valueOf(planoSessaoEditavel()));
+            addModel("podeEditarProntuario", Boolean.valueOf(podeEditarProntuario()));
         }
         popularCondutas();
         aplicarEstadoDaTela();
+    }
+
+    /** Prontuário e plano do cliente/sessão (leitura para o contexto da sala). */
+    private void carregarContextoClinico() {
+        prontuario = null;
+        plano = null;
+        if (sessao == null) {
+            return;
+        }
+        prontuario = prontuarioService.getByCliente(sessao.getClienteId());
+        if (sessao.getPlanoId() != null) {
+            plano = planoService.get(sessao.getPlanoId());
+        }
+    }
+
+    /** Preenche o formulário do plano no GET (nunca no POST: preserva o digitado). */
+    private void popularPlanoNaTela() {
+        if (plano != null) {
+            planoTitulo.setValue(plano.getTitulo());
+            planoDiagnostico.setValue(plano.getDiagnosticoFuncional());
+            planoObjetivos.setValue(plano.getObjetivosTerapeuticos());
+            planoSessoesPrevistas.setValue(plano.getSessoesPrevistas() != null
+                    ? plano.getSessoesPrevistas().toString() : null);
+        } else {
+            planoTitulo.setValue(null);
+            planoDiagnostico.setValue(null);
+            planoObjetivos.setValue(null);
+            planoSessoesPrevistas.setValue(null);
+        }
+        planoEncerrar.setChecked(false);
     }
 
     /** Carga do modelo: a Sessao atendida (ou erro na sala, sem modelo). */
@@ -291,6 +372,7 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
         form.remove(salvarSubmit);
         form.remove(finalizarSubmit);
         form.remove(cancelarSubmit);
+        form.remove(planoFieldSet);
 
         // Painel de conferência: sessão na fila e formulário ainda não aberto
         boolean painel = naFilaDaSala() && !exibirFormulario();
@@ -302,6 +384,16 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
         registroConduta.setReadonly(!editavel);
         registroOrientacoes.setReadonly(!editavel);
         pickCondutas.setReadonly(!editavel);
+
+        // Plano editável apenas em AVALIAÇÃO/REAVALIAÇÃO com o formulário
+        // aberto; no TRATAMENTO e no histórico ele é contexto somente leitura.
+        if (planoSessaoEditavel()) {
+            planoFieldSet.remove(planoEncerrar);
+            if (sessao.getSessaoTipo() == SessaoTipo.REAVALIACAO) {
+                planoFieldSet.add(planoEncerrar);
+            }
+            form.add(planoFieldSet);
+        }
 
         if (painel) {
             form.add(iniciarSubmit);
@@ -324,9 +416,12 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
                     || sessao.getSituacao() == SessaoSituacao.CONFIRMADA);
     }
 
-    /** O formulário do registro foi aberto? Navegação (?editar=true): nada persiste. */
+    /** O formulário do registro foi aberto? Navegação (?editar=true) ou POST do próprio formulário. */
     private boolean exibirFormulario() {
-        return Boolean.TRUE.equals(editar);
+        if (Boolean.TRUE.equals(editar)) {
+            return true;
+        }
+        return "POST".equalsIgnoreCase(getContext().getRequest().getMethod());
     }
 
     /** Registro do atendimento editável: sessão na fila com o formulário
@@ -338,6 +433,31 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
     /** Anotações clínicas editáveis: atendimento em andamento. */
     private boolean atendimentoEmAndamento() {
         return sessao != null && sessao.getSituacao() == SessaoSituacao.EM_ANDAMENTO;
+    }
+
+    /**
+     * Plano editável somente em AVALIAÇÃO (abertura do ciclo) e REAVALIAÇÃO
+     * (renovação/alta), com o formulário do registro aberto e a sessão ainda
+     * ativa. No TRATAMENTO o plano é contexto somente leitura.
+     */
+    private boolean planoSessaoEditavel() {
+        if (sessao == null || !exibirFormulario() || !registroEditavel()) {
+            return false;
+        }
+        if (sessao.getSessaoTipo() != SessaoTipo.AVALIACAO
+                && sessao.getSessaoTipo() != SessaoTipo.REAVALIACAO) {
+            return false;
+        }
+        // Abrir um plano novo exige plano_tratamento:adicionar; alterar o
+        // plano do ciclo exige plano_tratamento:editar (matriz de papéis).
+        return plano == null
+                ? temPermissao("plano_tratamento:adicionar")
+                : temPermissao("plano_tratamento:editar");
+    }
+
+    /** O usuário pode editar o prontuário permanente do cliente? */
+    private boolean podeEditarProntuario() {
+        return temPermissao("prontuario:editar") || temPermissao("prontuario:adicionar");
     }
 
     /** Formato do horário planejado no painel de conferência do template. */
@@ -357,6 +477,63 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
     }
 
     /**
+     * Grava o bloco do plano quando ele é editável (AVALIAÇÃO/REAVALIAÇÃO):
+     * cria o plano na primeira avaliação (com prontuário sob demanda, RN05) ou
+     * atualiza o plano existente. Formulário vazio e sem plano não cria nada.
+     * O plano resultante é devolvido para que a sessão seja vinculada a ele.
+     */
+    private void salvarPlanoDaTela() {
+        if (!planoSessaoEditavel()) {
+            return;
+        }
+        String titulo = planoTitulo.getValue();
+        String diagnostico = planoDiagnostico.getValue();
+        String objetivos = planoObjetivos.getValue();
+        Integer previstas = parseId(planoSessoesPrevistas.getValue());
+
+        if (plano == null && vazio(titulo) && vazio(diagnostico)
+                && vazio(objetivos) && previstas == null) {
+            return;
+        }
+        try {
+            if (plano == null) {
+                PlanoTratamento novo = new PlanoTratamento();
+                novo.setCliente(sessao.getCliente());
+                novo.setProfissional(sessao.getProfissional());
+                novo.setModalidade(sessao.getModalidade());
+                novo.setTitulo(vazio(titulo) ? "Avaliação inicial" : titulo.trim());
+                novo.setDiagnosticoFuncional(diagnostico);
+                novo.setObjetivosTerapeuticos(objetivos);
+                novo.setSessoesPrevistas(previstas);
+                plano = planoService.criar(novo);
+            } else if (plano.isAtivo()) {
+                plano.setTitulo(vazio(titulo) ? plano.getTitulo() : titulo.trim());
+                plano.setDiagnosticoFuncional(diagnostico);
+                plano.setObjetivosTerapeuticos(objetivos);
+                plano.setSessoesPrevistas(previstas);
+                plano = planoService.atualizar(plano);
+            }
+        } catch (RuntimeException ex) {
+            throw new IllegalStateException("Plano de tratamento: " + ex.getMessage(), ex);
+        }
+    }
+
+    private static boolean vazio(String valor) {
+        return valor == null || valor.trim().isEmpty();
+    }
+
+    private Integer parseId(String valor) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(valor.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /**
      * Modelo do registro a partir da tela: a MESMA Sessao, com o id, os textos
      * clínicos e o roteiro marcado no picklist. O service grava o modelo
      * inteiro de uma vez (transição + textos + roteiro) — a tela não monta
@@ -365,6 +542,7 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
     private Sessao montarSessaoDaTela() {
         Sessao modelo = new Sessao();
         modelo.setId(id);
+        modelo.setPlano(plano);
         modelo.setRegistroRelato(registroRelato.getValue());
         modelo.setRegistroAvaliacao(registroAvaliacao.getValue());
         modelo.setRegistroConduta(registroConduta.getValue());
@@ -476,7 +654,7 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
         Map<String, Object> params = new HashMap<>();
         params.put("id", id);
         params.put("editar", Boolean.TRUE);
-        setRedirect(SessaoProntuarioEditPage.class, params);
+        setRedirect(SessaoAtendimentoEditPage.class, params);
         return false;
     }
 
@@ -497,7 +675,17 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
             form.setError("Sessão não informada.");
             return true;
         }
+        // No POST o ciclo onGet não roda: recarrega a sessão e o contexto
+        // clínico antes de gravar o bloco do plano.
+        if (sessao == null) {
+            carregarSessao();
+        }
+        carregarContextoClinico();
+        if (sessao == null) {
+            return true;
+        }
         try {
+            salvarPlanoDaTela();
             sessao = sessaoService.salvarRegistro(montarSessaoDaTela());
             addModel("mensagem", "Anotações salvas.");
         } catch (RuntimeException ex) {
@@ -519,20 +707,36 @@ public class SessaoProntuarioEditPage extends AuthenticatedPage {
             form.setError("Sessão não informada.");
             return true;
         }
+        if (sessao == null) {
+            carregarSessao();
+        }
+        carregarContextoClinico();
+        if (sessao == null) {
+            return true;
+        }
         try {
+            salvarPlanoDaTela();
             Sessao atualizada = sessaoService.finalizarAtendimento(montarSessaoDaTela());
+            // RN03: na REAVALIAÇÃO o profissional decide o destino do plano.
+            // A alta clínica encerra o ciclo DEPOIS de a sessão ser gravada e
+            // vinculada (o vínculo exige plano ATIVO).
+            if (plano != null && sessao != null
+                    && sessao.getSessaoTipo() == SessaoTipo.REAVALIACAO
+                    && planoEncerrar.isChecked()) {
+                planoService.encerrar(plano.getId(), PlanoSituacao.CONCLUIDO);
+            }
             addModel("mensagem", "Atendimento finalizado: " + atualizada.getSituacao() + ".");
         } catch (RuntimeException ex) {
             form.setError(ex.getMessage());
             return true;
         }
-        setRedirect(SessaoProntuarioViewPage.class);
+        setRedirect(SessaoAtendimentoViewPage.class);
         return false;
     }
 
     /** Único botão permanente: volta para Meus Atendimentos. */
     public boolean onCancelClick() {
-        setRedirect(SessaoProntuarioViewPage.class);
+        setRedirect(SessaoAtendimentoViewPage.class);
         return false;
     }
 

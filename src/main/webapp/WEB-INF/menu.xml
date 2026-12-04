@@ -4,7 +4,7 @@
 <menu>
     <menu name="home"           label="Home"          path="home.htm"/>
     <menu name="agenda"         label="Agenda"        path="sessao-view.htm"           roles="sessao:visualizar"/>
-    <menu name="atendimento"    label="Atendimento"   path="sessao-prontuario-view.htm" roles="sessao:atender"/>
+    <menu name="atendimento"    label="Atendimento"   path="sessao-atendimento-view.htm" roles="sessao:atender"/>
     <menu name="clientes"       label="Clientes"      path="cliente-view.htm"          roles="cliente:visualizar"/>
     <menu name="profissionais"  label="Profissionais" path="profissional-view.htm"     roles="profissional:visualizar"/>
     <menu name="convenios"      label="Convênios"     path="convenio-view.htm"         roles="convenio:visualizar"/>

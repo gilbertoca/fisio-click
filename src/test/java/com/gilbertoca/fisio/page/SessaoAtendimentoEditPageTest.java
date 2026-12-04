@@ -22,7 +22,7 @@ import static org.junit.Assert.*;
  * navegador. Isola o comportamento do Select múltiplo + DataProvider dos
  * caminhos de página.
  */
-public class SessaoProntuarioEditPageTest {
+public class SessaoAtendimentoEditPageTest {
 
     private static MockContainer container;
     private static Integer modalidadeId;
@@ -118,7 +118,7 @@ public class SessaoProntuarioEditPageTest {
         request.setParameter("salvar", "Salvar Anotações");
         container.setRequest(request);
 
-        container.testPage(SessaoProntuarioEditPage.class);
+        container.testPage(SessaoAtendimentoEditPage.class);
 
         assertEquals("O bind do POST deve ler as condutas marcadas e o Salvar sincronizar o roteiro.",
                 2, new SessaoService().get(sessaoId).getProcedimentos().size());
@@ -146,7 +146,7 @@ public class SessaoProntuarioEditPageTest {
         request.setParameter("editar", "true");
         container.setRequest(request);
 
-        container.testPage(SessaoProntuarioEditPage.class);
+        container.testPage(SessaoAtendimentoEditPage.class);
 
         // O template do PickList quebra linha entre os atributos da option:
         // normaliza o HTML antes de procurar a marcação.
