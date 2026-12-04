@@ -75,9 +75,26 @@ INSERT INTO fisio.permissao (permissao_id, nome) VALUES (47, 'faturamento:visual
 INSERT INTO fisio.permissao (permissao_id, nome) VALUES (48, 'faturamento:imprimir');
 INSERT INTO fisio.permissao (permissao_id, nome) VALUES (49, 'faturamento:*');
 
+-- prontuario (histórico clínico permanente do cliente)
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (50, 'prontuario:adicionar');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (51, 'prontuario:editar');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (52, 'prontuario:excluir');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (53, 'prontuario:visualizar');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (54, 'prontuario:imprimir');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (55, 'prontuario:*');
+
+-- plano_tratamento (episódios clínicos / ciclos de reabilitação)
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (56, 'plano_tratamento:adicionar');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (57, 'plano_tratamento:editar');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (58, 'plano_tratamento:excluir');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (59, 'plano_tratamento:visualizar');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (60, 'plano_tratamento:imprimir');
+INSERT INTO fisio.permissao (permissao_id, nome) VALUES (61, 'plano_tratamento:*');
+
 -- PERMISSÃO↔PAPEL (a matriz nasce enxuta; afina-se na tela de papéis)
 -- Administrador: '*' = tudo
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (1, 1);
+
 -- Gerente: domínio * de cada módulo clínico + usuários + faturamento
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 7);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 13);
@@ -87,7 +104,10 @@ INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 31);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 38);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 43);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 49);
--- Operador (recepção): inclui tudo, nada de excluir; agenda e cadastros
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 55);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (2, 61);
+
+-- Operador (recepção): inclui/edita cadastros e agenda; apenas visualiza/imprime prontuário e plano
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 2);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 3);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 5);
@@ -109,23 +129,34 @@ INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 33);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 35);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 36);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 37);
--- Profissional: consulta o catálogo e a agenda, atende na sala
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 53);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 54);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 59);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (3, 60);
+
+-- Profissional: consulta catálogo e agenda, atende na sala e gerencia prontuário/plano (sem excluir)
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 5);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 23);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 33);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 35);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 36);
-INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 33);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 50);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 51);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 53);
+NSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 54);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 56);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 57);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 59);
+INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (4, 60);
 -- Fatura Gerente: faturamento + visão dos clientes e convênios
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (5, 49);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (5, 5);
 INSERT INTO fisio.permissao_papel (papel_id, permissao_id) VALUES (5, 11);
-
 -- USUÁRIO semente: admin/admin (dev). Senha PBKDF2WithHmacSHA256, 100.000
 -- iterações (PasswordHasher no app); trocar a senha na primeira oportunidade.
 INSERT INTO fisio.usuario (usuario_id, nome, username, email, senha, salt) VALUES (1, 'Administrador', 'admin', 'admin@fisioclin.com', '7523a5b833bbdf91a0790ec2c795adbb0b955ca15ce13d6c9b6c64f76e3bde2c', '3ec2a35cdcb56e5cf22e0f4a4d19b88b');
 INSERT INTO fisio.usuario_papel (usuario_id, papel_id) VALUES (1, 1);
-
 -- GENERATED BY DEFAULT, insert explícito NÃO avança a identity
 ALTER TABLE fisio.papel ALTER COLUMN papel_id RESTART WITH 6;
-ALTER TABLE fisio.permissao ALTER COLUMN permissao_id RESTART WITH 50;
+ALTER TABLE fisio.permissao ALTER COLUMN permissao_id RESTART WITH 62;
 ALTER TABLE fisio.usuario ALTER COLUMN usuario_id RESTART WITH 2;

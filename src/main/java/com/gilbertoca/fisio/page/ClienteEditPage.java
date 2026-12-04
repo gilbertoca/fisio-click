@@ -3,7 +3,7 @@ package com.gilbertoca.fisio.page;
 import com.gilbertoca.fisio.model.Cliente;
 import com.gilbertoca.fisio.service.ClienteService;
 import org.apache.click.control.*;
-import org.apache.click.extras.control.LocalDateField;
+import org.apache.click.extras.control.DateField;
 import org.apache.click.util.Bindable;
 
 public class ClienteEditPage extends AuthenticatedPage {
@@ -16,7 +16,7 @@ public class ClienteEditPage extends AuthenticatedPage {
     private final Form form = new Form("form");
     private final TextField nome;
     private final TextField cpf;
-    private final LocalDateField dtNascimento;
+    private final DateField dtNascimento;
     private final TextField telefone;
     private final TextField email;
     private final TextField endereco;
@@ -35,7 +35,7 @@ public class ClienteEditPage extends AuthenticatedPage {
         // atributo nativo autofocus — sem JavaScript).
         nome.setFocus(true);
         cpf = new TextField("cpf", "CPF (Somente Números):", false);
-        dtNascimento = new LocalDateField("dtNascimento", "Data de Nascimento:", true);
+        dtNascimento = new DateField("dtNascimento", "Data de Nascimento:", true);
         telefone = new TextField("telefone", "Telefone/Celular:", false);
         email = new TextField("email", "Email:", false);
         endereco = new TextField("endereco", "Endereço:", false);

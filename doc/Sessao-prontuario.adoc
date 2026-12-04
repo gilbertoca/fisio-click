@@ -1,0 +1,80 @@
+== Arquitetura Clínica e Fluxo de Atendimento (Sem Redigitação)
+
+Para evitar a duplicidade de informações durante o atendimento e garantir a integridade do histórico clínico, o sistema divide os dados em três camadas de responsabilidade única:
+
+* `fisio.prontuario` (*Identidade Clínica Permanente*): Guarda condições de base do paciente (alergias, medicamentos de uso contínuo, comorbidades e cirurgias prévias). Possui relação `1 para 0..1` com o cliente e raramente sofre alterações.
+* `fisio.plano_tratamento` (*Alvo Terapêutico e Agrupador de Ciclo*): Representa um episódio de cuidado específico (ex.: _"Lombociatalgia Direita — 10 sessões"_ ou _"Pilates Clínico — Ciclo Novembro"_). Consolida o diagnóstico cinético-funcional, os objetivos terapêuticos e o controle de sessões previstas.
+* `fisio.sessao` (*Diário de Evolução Pontual*): Registra exclusivamente o que ocorreu naquele encontro específico (relato do dia, testes físicos realizados na data, condutas aplicadas e orientações imediatas).
+
+=== Matriz de Responsabilidade dos Dados
+
+[cols="1,2,2,3", options="header"]
+|===
+
+| Camada | Natureza do Dado | Escopo Temporal | Comportamento na Interface
+
+| *Prontuário*
+| Alergias, comorbidades, medicamentos e histórico cirúrgico.
+| Permanente (toda a vida do paciente na clínica, criado sob demanda).
+| Exibido como *banner de alerta fixo* no topo de qualquer atendimento quando existir. Editável sob demanda.
+
+| *Plano de Tratamento*
+| Título da queixa/ciclo, diagnóstico funcional, objetivos e sessões previstas.
+| Ciclo clínico ou pacote mensal (da abertura até a alta ou renovação).
+| *Editável* na 1ª sessão (`AVALIACAO`) e na `REAVALIACAO`; *somente leitura* nas sessões de `TRATAMENTO`.
+
+| *Sessão*
+| Relato do dia (EVA/sintomas), testes físicos do dia, conduta e checklist de técnicas.
+| Pontual (exclusivo da data/hora do atendimento).
+| *Sempre editável* durante o atendimento (`EM_ANDAMENTO`), alimentando a linha do tempo do plano.
+|===
+
+=== Regras de Negócio por Tipo de Sessão e Ciclo
+
+==== RN01 — Sessão de Avaliação (`AVALIACAO` — Início do Ciclo)
+
+* *Gatilho:* Primeiro atendimento de uma nova queixa, trauma ou ingresso em ciclo de Pilates Clínico.
+* *Comportamento da Tela:*
+** Caso o cliente ainda não possua registro em `fisio.prontuario`, o sistema instancia a ficha de anamnese permanente para preenchimento inicial.
+** A tela exibe o formulário de *Abertura de Plano de Tratamento* integrado ao formulário da sessão.
+* *Divisão de Preenchimento (Zero Duplicidade):*
+** *Evidências e medições do dia* (ex.: escala de dor EVA, goniometria, testes ortopédicos positivos) são gravadas em `sessao.registro_relato` e `sessao.registro_avaliacao`.
+** *Conclusão clínica e metas do ciclo* são gravadas diretamente em `plano_tratamento.diagnostico_funcional` e `plano_tratamento.objetivos_terapeuticos`.
+* *Regra de Integridade:* Uma sessão do tipo `AVALIACAO` não pode ser concluída (`REALIZADA`) sem estar vinculada a um `plano_id` com diagnóstico funcional preenchido.
+
+==== RN02 — Sessão de Tratamento (`TRATAMENTO` — Evolução Diária)
+
+* *Gatilho:* Atendimentos subsequentes vinculados a um plano `ATIVO`.
+* *Comportamento da Tela:*
+** O cabeçalho da sala de atendimento carrega automaticamente, em modo *somente leitura*, os alertas do `prontuario` e o quadro clínico do `plano_tratamento` (`titulo`, `diagnostico_funcional`, `objetivos_terapeuticos` e contador de progresso `sessões realizadas / previstas`).
+** O campo `sessao.registro_avaliacao` permanece recolhido por padrão (uso opcional apenas para rechecagens pontuais).
+* *Foco Operacional:* O profissional preenche exclusivamente a evolução do dia (`registro_relato`, `registro_conduta`, `registro_orientacoes`) e marca as técnicas executadas em `sessao_procedimento`, sem necessidade de navegar para sessões anteriores.
+
+==== RN03 — Sessão de Reavaliação (`REAVALIACAO` — Encerramento ou Renovação)
+
+* *Gatilho:* Sessão marco (geralmente a última sessão prevista no plano) destinada a medir a evolução clínica.
+* *Comportamento da Tela:*
+** O campo `sessao.registro_avaliacao` é reaberto em destaque ao lado do comparativo da avaliação inicial do plano.
+** Os campos do `plano_tratamento` voltam a ficar habilitados para atualização de objetivos ou encerramento do ciclo.
+* *Desfecho:* Ao finalizar a reavaliação, o profissional define o destino do plano:
+** *Alta Clínica:* Altera `plano_situacao` para `CONCLUIDO` e preenche `dt_fim`.
+** *Continuidade / Novo Ciclo:* Mantém `plano_situacao = 'ATIVO'` (incrementando `sessoes_previstas` e atualizando objetivos) ou encerra o ciclo atual e abre um novo plano subsequente.
+
+==== RN04 — Sessões Avulsas (Sem Plano Vinculado)
+
+* *Exceção Operacional:* Atendimentos pontuais sem caráter de reabilitação contínua (ex.: _Massoterapia_, _Liberação Miofascial_ ou _Drenagem Linfática_ avulsa) podem ser agendados e atendidos com `sessao.plano_id = NULL`.
+* *Comportamento da Tela:* Exibe apenas os alertas do `prontuario` (caso existam) e os campos de evolução da própria sessão.
+
+==== RN05 — Criação Sob Demanda do Prontuário (*Lazy Creation*)
+
+* *Objetivo:* Evitar atrito operacional na recepção durante cadastros rápidos ou agendamentos esporádicos.
+* *Comportamento no Cadastro e Agenda:* A recepção cadastra apenas `fisio.cliente` e agenda a `fisio.sessao`. O registro em `fisio.prontuario` *não é exigido* nesse momento.
+* *Comportamento na Sala de Atendimento:*
+** Se o cliente ainda não possuir `prontuario`, a tela libera o atendimento normalmente e exibe um painel recolhido (_"+ Registrar Alergias / Histórico Clínico"_).
+** O registro em `fisio.prontuario` é persistido no banco somente quando o profissional preenche algum dado clínico ou quando um `plano_tratamento` é aberto (pois `plano_tratamento.prontuario_id` é obrigatório).
+
+==== RN06 — Agrupamento de Pacotes Clínicos e Ciclos Mensais (Pilates / Fisioterapia)
+
+* *Objetivo:* Permitir o acompanhamento estruturado de pacotes de fisioterapia (ex.: 10 ou 20 sessões) e ciclos recorrentes de Pilates Clínico (ex.: 8 ou 12 aulas/mês) sob um mesmo objetivo terapêutico.
+* *Vínculo Agenda ↔ Plano:* Ao agendar um bloco de sessões de um pacote ou mensalidade, todas as sessões apontam para o mesmo `plano_id`, permitindo à interface exibir o saldo consumido (`REALIZADA` + `FALTOU` descontada) frente ao total definido em `plano_tratamento.sessoes_previstas`.
+* *Independência Financeira:* O agrupamento clínico (`plano_tratamento`) é independente do agrupamento financeiro (`faturamento`). Um plano de 20 sessões pode ser faturado em duas faturas mensais de 10 sessões, e um pacote financeiro de 10 sessões pode ser consumido ao longo de um único plano clínico sem acoplamento rígido entre as tabelas.

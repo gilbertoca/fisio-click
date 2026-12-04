@@ -2,6 +2,7 @@ package com.gilbertoca.fisio.page;
 
 import com.gilbertoca.fisio.model.Sessao;
 import com.gilbertoca.fisio.model.enums.SessaoSituacao;
+import com.gilbertoca.fisio.model.enums.SessaoTipo;
 import com.gilbertoca.fisio.service.SessaoService;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,9 @@ import org.apache.click.control.ActionLink;
 import org.apache.click.control.AbstractLink;
 import org.apache.click.control.Column;
 import org.apache.click.control.Form;
+import org.apache.click.control.Option;
 import org.apache.click.control.PageLink;
+import org.apache.click.control.Select;
 import org.apache.click.control.Table;
 import org.apache.click.control.TablePaginator;
 import org.apache.click.dataprovider.DataProvider;
@@ -18,19 +21,19 @@ import org.apache.click.extras.control.LinkDecorator;
 import org.apache.click.util.HtmlStringBuffer;
 
 /**
- * Agenda: TODOS os registros de sessão (atual e futura), ordenados pela
- * última inserção — as recém-agendadas aparecem no topo — com o grafo rico
- * (cliente, profissional, modalidade) carregado via Sql2o. Filtros em todas
- * as colunas de dados (data/hora, cliente, profissional, modalidade, tipo e
- * situação), encaminhados ao service
+ * Agenda: TODOS os registros de sessão (atual e futura), ordenados pela última
+ * inserção — as recém-agendadas aparecem no topo — com o grafo rico (cliente,
+ * profissional, modalidade) carregado via Sql2o. Filtros em todas as colunas de
+ * dados (data/hora, cliente, profissional, modalidade, tipo e situação),
+ * encaminhados ao service
  * (sessaoService.listarAgendaFiltrada(table.getFilters())).
  *
  * Coluna de ações via LinkDecorator (click-extras), dirigida pela situação da
  * sessão: Editar somente para a fila e Excluir (desfazer agendamento) somente
  * para AGENDADA. Atender NÃO está nesta tela — a recepção organiza o
  * agendamento; o acesso à sala de atendimento fica na lista do profissional
- * (SessaoProntuarioViewPage). Links não aplicáveis à linha são desativados
- * via AbstractLink.setDisabled (renderizam <span class="disabled">) — ver
+ * (SessaoProntuarioViewPage). Links não aplicáveis à linha são desativados via
+ * AbstractLink.setDisabled (renderizam <span class="disabled">) — ver
  * aplicavel().
  */
 public class SessaoViewPage extends AuthenticatedPage {
@@ -41,7 +44,9 @@ public class SessaoViewPage extends AuthenticatedPage {
     private Form form = new Form("formTable");
     private Table table = new Table("table");
     private PageLink editLink = new PageLink("edit", "Editar", SessaoEditPage.class);
-    /** Desfaz o agendamento (erro de entrada da recepção): só sessão AGENDADA. */
+    /**
+     * Desfaz o agendamento (erro de entrada da recepção): só sessão AGENDADA.
+     */
     private ActionLink deleteLink = new ActionLink("delete", "Excluir", this, "onDelete");
 
     public SessaoViewPage() {
@@ -73,12 +78,26 @@ public class SessaoViewPage extends AuthenticatedPage {
         modalidadeCol.setFilterBy("modalidade.nome");
         table.addColumn(modalidadeCol);
 
+        Select tipoSelect = new Select();
+        tipoSelect.add(new Option("", "Todos"));
+        for (SessaoTipo tipo : SessaoTipo.values()) {
+            tipoSelect.add(new Option(tipo.name(), tipo.toString()));
+        }
         Column tipoCol = new Column("sessaoTipo", "Tipo");
+        // Mantém setFilterBy("tipo") porque o nome da propriedade na linha é "sessaoTipo",
+        // enquanto a chave esperada por SessaoService.listarAgendaFiltrada é "tipo".
         tipoCol.setFilterBy("tipo");
+        tipoCol.setFilterField(tipoSelect);
         table.addColumn(tipoCol);
 
+        Select situacaoSelect = new Select();
+        situacaoSelect.add(new Option("", "Todas"));
+        for (SessaoSituacao situacao : SessaoSituacao.values()) {
+            situacaoSelect.add(new Option(situacao.name(), situacao.toString()));
+        }
         Column situacaoCol = new Column("situacao", "Situação");
-        situacaoCol.setFilterBy("situacao");
+        // Como o nome da coluna já é "situacao", setFilterField define filterBy = "situacao" automaticamente.
+        situacaoCol.setFilterField(situacaoSelect);
         table.addColumn(situacaoCol);
 
         Column actionsCol = new Column("actions", "Ações");
@@ -86,7 +105,7 @@ public class SessaoViewPage extends AuthenticatedPage {
         // no PropertyService (propriedade inexistente). Padrão do EditTable
         // canônico do Click: coluna de ações nunca é ordenável.
         actionsCol.setSortable(false);
-        AbstractLink[] links = new AbstractLink[] { editLink, deleteLink };
+        AbstractLink[] links = new AbstractLink[]{editLink, deleteLink};
         // Mesma mecânica de SessaoProntuarioViewPage: o LinkDecorator
         // reutiliza as MESMAS instâncias de link em todas as linhas, então o
         // estado por linha é aplicado em renderActionLinks — setDisabled é o
@@ -156,8 +175,8 @@ public class SessaoViewPage extends AuthenticatedPage {
      * <ul>
      * <li><b>Editar</b>: somente a fila (AGENDADA/CONFIRMADA) — agendamento
      * ainda sem atendimento.</li>
-     * <li><b>Excluir</b> (desfazer agendamento): somente AGENDADA — mesmo
-     * guard de SessaoService.delete; CONFIRMADA não é apagável.</li>
+     * <li><b>Excluir</b> (desfazer agendamento): somente AGENDADA — mesmo guard
+     * de SessaoService.delete; CONFIRMADA não é apagável.</li>
      * </ul>
      * EM_ANDAMENTO e terminais ficam com as duas ações desativadas: a sala
      * governa o atendimento, e o histórico não é editável.
@@ -176,7 +195,9 @@ public class SessaoViewPage extends AuthenticatedPage {
         return false;
     }
 
-    /** Invoked by the ActionLink after the user confirms the modal. */
+    /**
+     * Invoked by the ActionLink after the user confirms the modal.
+     */
     public boolean onDelete() {
         // Enforca-se no servidor: ocultar/desabilitar o link não protege
         // contra URL forjada (actionLink=delete).
@@ -217,6 +238,6 @@ public class SessaoViewPage extends AuthenticatedPage {
      */
     @Override
     protected String[] permissoesExigidas() {
-        return new String[] { "sessao:visualizar" };
+        return new String[]{"sessao:visualizar"};
     }
 }
