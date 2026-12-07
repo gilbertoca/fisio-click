@@ -180,5 +180,9 @@ public class ProfissionalSessaoViewPageTest {
                 html.contains("cliente-sessao-view.htm?id=" + clienteId));
         assertTrue("O nome do profissional deveria linkar ao painel do profissional.",
                 html.contains("profissional-sessao-view.htm?id=" + profissionalId));
+        assertTrue("O filtro de situação deveria ser um Select nativo (setFilterField).",
+                html.contains("name=\"table_filter_situacao\""));
+        assertTrue("O filtro de tipo deveria ser um Select nativo (setFilterField).",
+                html.contains("name=\"table_filter_sessaoTipo\""));
     }
 }

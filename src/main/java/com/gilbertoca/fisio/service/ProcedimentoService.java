@@ -46,11 +46,21 @@ public class ProcedimentoService {
      * modalidade. Texto em branco é ignorado na query.
      */
     public List<Procedimento> getAllFiltrado(String nome, String codigo, String modalidadeNome) {
+        return getAllFiltrado(nome, codigo, modalidadeNome, null);
+    }
+
+    /**
+     * Catálogo filtrado pelas colunas da listagem: nome, código RBPF/TUSS,
+     * modalidade e situação. Texto em branco é ignorado na query.
+     */
+    public List<Procedimento> getAllFiltrado(String nome, String codigo,
+            String modalidadeNome, String situacao) {
         try (Connection conn = DataSourceManager.getSql2o().open()) {
             return conn.createQuery(QueryLoader.get("procedimento.getAllFiltrado"))
                     .addParameter("nome", textoOuNulo(nome))
                     .addParameter("codigo", textoOuNulo(codigo))
                     .addParameter("modalidadeNome", textoOuNulo(modalidadeNome))
+                    .addParameter("situacao", textoOuNulo(situacao))
                     .executeAndFetch(Procedimento.class);
         }
     }

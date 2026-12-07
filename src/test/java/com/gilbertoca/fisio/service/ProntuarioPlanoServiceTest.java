@@ -13,6 +13,7 @@ import com.gilbertoca.fisio.model.enums.SessaoSituacao;
 import com.gilbertoca.fisio.model.enums.SessaoTipo;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -199,6 +200,73 @@ public class ProntuarioPlanoServiceTest {
         assertFalse(encerrado.isAtivo());
     }
 
+    @Test
+    public void deveAgendarLoteVinculadoAoPlanoERespeitarSaldo() {
+        PlanoTratamento plano = planoService.criar(novoPlano(clienteId, "Pacote em lote", 10));
+        LocalDate primeira = LocalDate.of(2031, 3, 3); // segunda-feira
+        List<Sessao> lote = List.of(
+                sessaoDoPlano(plano, primeira.atTime(18, 0)),
+                sessaoDoPlano(plano, primeira.plusDays(2).atTime(18, 0)),
+                sessaoDoPlano(plano, primeira.plusDays(7).atTime(18, 0)));
+
+        sessaoService.agendarLote(plano.getId(), lote);
+
+        PlanoTratamento atualizado = planoService.get(plano.getId());
+        assertEquals("As três sessões do lote entram como agendadas.",
+                3, atualizado.getSessoesAgendadas().intValue());
+        assertEquals(0, atualizado.getSessoesConsumidas());
+        assertEquals("10 previstas - 3 agendadas = 7 disponíveis.",
+                7, atualizado.getSaldoParaAgendar().intValue());
+
+        List<Sessao> doPlano = sessaoService.listarPorCliente(clienteId).stream()
+                .filter(s -> plano.getId().equals(s.getPlanoId()))
+                .toList();
+        assertEquals(3, doPlano.size());
+        assertTrue(doPlano.stream().allMatch(s -> s.getSituacao() == SessaoSituacao.AGENDADA
+                && s.getSessaoTipo() == SessaoTipo.TRATAMENTO));
+    }
+
+    @Test
+    public void deveRecusarLoteAcimaDoSaldoDoPlano() {
+        PlanoTratamento plano = planoService.criar(novoPlano(clienteId, "Pacote curto", 2));
+        LocalDate dia = LocalDate.of(2031, 4, 7);
+        List<Sessao> lote = List.of(
+                sessaoDoPlano(plano, dia.atTime(8, 0)),
+                sessaoDoPlano(plano, dia.atTime(9, 0)),
+                sessaoDoPlano(plano, dia.atTime(10, 0)));
+
+        try {
+            sessaoService.agendarLote(plano.getId(), lote);
+            fail("O lote excede as sessões previstas do plano.");
+        } catch (IllegalStateException ex) {
+            assertTrue(ex.getMessage().contains("apenas 2"));
+        }
+        assertEquals("Nada pode ser gravado quando o lote excede o saldo.",
+                0, planoService.get(plano.getId()).getSessoesAgendadas().intValue());
+    }
+
+    @Test
+    public void deveDesfazerOLoteInteiroQuandoUmHorarioConflita() {
+        PlanoTratamento plano = planoService.criar(novoPlano(clienteId, "Pacote com conflito", 10));
+        LocalDate dia = LocalDate.of(2031, 5, 5);
+
+        // Sessão avulsa já ocupa o SEGUNDO horário do lote.
+        sessaoService.create(novaSessao(SessaoTipo.TRATAMENTO, SessaoSituacao.AGENDADA,
+                dia.atTime(9, 0), null));
+
+        List<Sessao> lote = List.of(
+                sessaoDoPlano(plano, dia.atTime(8, 0)),
+                sessaoDoPlano(plano, dia.atTime(9, 0)));
+        try {
+            sessaoService.agendarLote(plano.getId(), lote);
+            fail("O lote inteiro deveria falhar no conflito do segundo horário.");
+        } catch (IllegalStateException ex) {
+            assertTrue(ex.getMessage().contains("horário"));
+        }
+        assertEquals("O primeiro horário não pode ficar gravado se o lote falhou.",
+                0, planoService.get(plano.getId()).getSessoesAgendadas().intValue());
+    }
+
     // ------------------------------------------------------------------
     // Atores e modelos de apoio
     // ------------------------------------------------------------------
@@ -253,6 +321,21 @@ public class ProntuarioPlanoServiceTest {
             conn.commit();
             return id;
         }
+    }
+
+    /** Sessão de tratamento do lote: já vinculada ao plano, como na tela. */
+    private static Sessao sessaoDoPlano(PlanoTratamento plano, LocalDateTime inicio) {
+        Sessao sessao = new Sessao();
+        sessao.setCliente(cliente(plano.getClienteId()));
+        sessao.setProfissional(profissional());
+        sessao.setModalidade(modalidade());
+        sessao.setPlano(plano);
+        sessao.setDataHoraInicio(inicio);
+        sessao.setDataHoraFim(inicio.plusMinutes(50));
+        sessao.setSessaoTipo(SessaoTipo.TRATAMENTO);
+        sessao.setPagamentoOrigem(PagamentoOrigem.PARTICULAR);
+        sessao.setSituacao(SessaoSituacao.AGENDADA);
+        return sessao;
     }
 
     private static Sessao novaSessao(SessaoTipo tipo, SessaoSituacao situacao,

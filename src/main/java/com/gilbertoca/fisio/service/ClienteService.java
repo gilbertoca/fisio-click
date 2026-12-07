@@ -92,4 +92,17 @@ public class ClienteService {
             return conn.createQuery(QueryLoader.get("cliente.getAllLikeNome")).addParameter("nome", nome).executeAndFetch(Cliente.class);
         }
     }
+
+    /**
+     * Listagem de clientes filtrada pelas colunas: nome e situação
+     * (ATIVO/INATIVO). Texto em branco desliga a condição.
+     */
+    public List<Cliente> getAllFiltrado(String nome, String situacao) {
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            return conn.createQuery(QueryLoader.get("cliente.getAllFiltrado"))
+                    .addParameter("nome", nome == null || nome.isBlank() ? null : nome.trim())
+                    .addParameter("situacao", situacao == null || situacao.isBlank() ? null : situacao.trim())
+                    .executeAndFetch(Cliente.class);
+        }
+    }
 }

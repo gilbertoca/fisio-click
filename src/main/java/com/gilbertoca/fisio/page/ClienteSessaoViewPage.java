@@ -1,9 +1,11 @@
 package com.gilbertoca.fisio.page;
 
 import com.gilbertoca.fisio.model.Cliente;
+import com.gilbertoca.fisio.model.PlanoTratamento;
 import com.gilbertoca.fisio.model.Prontuario;
 import com.gilbertoca.fisio.model.Sessao;
 import com.gilbertoca.fisio.service.ClienteService;
+import com.gilbertoca.fisio.service.PlanoTratamentoService;
 import com.gilbertoca.fisio.service.ProntuarioService;
 import com.gilbertoca.fisio.service.SessaoService;
 import java.util.List;
@@ -44,6 +46,7 @@ public class ClienteSessaoViewPage extends AuthenticatedPage {
     private final ClienteService clienteService = new ClienteService();
     private final SessaoService sessaoService = new SessaoService();
     private final ProntuarioService prontuarioService = new ProntuarioService();
+    private final PlanoTratamentoService planoService = new PlanoTratamentoService();
 
     private final Form formTable = new Form("formTable");
     private final Table table = new Table("table");
@@ -53,6 +56,8 @@ public class ClienteSessaoViewPage extends AuthenticatedPage {
     private Cliente cliente;
     /** Prontuário permanente do cliente (null enquanto não houver dado clínico). */
     private Prontuario prontuario;
+    /** Planos de tratamento do cliente, ativos primeiro. */
+    private List<PlanoTratamento> planos = List.of();
 
     public ClienteSessaoViewPage() {
         formTable.setNoLayout(true);
@@ -125,6 +130,7 @@ public class ClienteSessaoViewPage extends AuthenticatedPage {
             return;
         }
         prontuario = prontuarioService.getByCliente(id);
+        planos = planoService.listarPorCliente(id);
     }
 
     @Override
@@ -137,6 +143,9 @@ public class ClienteSessaoViewPage extends AuthenticatedPage {
             }
             addModel("podeEditarProntuario", Boolean.valueOf(
                     temPermissao("prontuario:editar") || temPermissao("prontuario:adicionar")));
+            addModel("planos", planos);
+            addModel("podeAgendarSessao", Boolean.valueOf(temPermissao("sessao:adicionar")));
+            addModel("podeEditarPlano", Boolean.valueOf(temPermissao("plano_tratamento:editar")));
         }
     }
 

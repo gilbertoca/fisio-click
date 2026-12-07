@@ -91,6 +91,10 @@ public class UsuarioViewPageTest {
                 html.contains("Novo usuário"));
         assertTrue("O botão Conectados mora no cabeçalho do card.",
                 html.contains("Conectados"));
+        assertTrue("O filtro de papel deveria ser um Select nativo (setFilterField).",
+                html.contains("name=\"table_filter_nomesPapeis\""));
+        assertTrue("O filtro de ativo deveria ser um Select nativo (setFilterField).",
+                html.contains("name=\"table_filter_ativo\""));
 
         // O hash PBKDF2 do admin semente (V6) e o salt NUNCA aparecem.
         assertFalse("Credenciais não vazam para a listagem.",

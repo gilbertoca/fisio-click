@@ -226,6 +226,26 @@ public class SessaoService {
         }
     }
 
+    /**
+     * Agenda operacional do profissional logado: sessões do período
+     * (início inclusivo, fim exclusivo), em ordem cronológica. A tela "Minha
+     * agenda" usa o dia ou a semana corrente; sessões canceladas não ocupam
+     * horário e ficam de fora.
+     */
+    public List<Sessao> listarAgendaDoProfissional(Integer profissionalId,
+            LocalDateTime inicio, LocalDateTime fim) {
+        if (profissionalId == null || inicio == null || fim == null) {
+            return List.of();
+        }
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            return conn.createQuery(QueryLoader.get("sessao.getAgendaProfissional"))
+                    .addParameter("profissionalId", profissionalId)
+                    .addParameter("inicio", inicio)
+                    .addParameter("fim", fim)
+                    .executeAndFetch(Sessao.class);
+        }
+    }
+
     /** Cockpit da home (quadro agendamento): a fila da recepção — sessões
      * ainda não atendidas, as recém-criadas primeiro. */
     public List<Sessao> getUltimasNaFila(int limite) {
@@ -270,6 +290,59 @@ public class SessaoService {
             validarConflitoAgenda(conn, sessao, null);
 
             conn.createQuery(QueryLoader.get("sessao.create")).bind(sessao).executeUpdate();
+            conn.commit();
+        }
+    }
+
+    /**
+     * Agenda um LOTE de sessões de um plano de tratamento em uma única
+     * transação: ou todas entram, ou nenhuma. Usado pela recepção a partir do
+     * plano (recorrência semanal).
+     *
+     * Além do conflito de agenda de cada sessão, valida o saldo do pacote:
+     * previstas - (realizadas + faltas) - já agendadas. O plano precisa estar
+     * ATIVO; sessões avulsas continuam pelo create individual (RN04).
+     */
+    public void agendarLote(Integer planoId, List<Sessao> sessoes) {
+        if (planoId == null) {
+            throw new IllegalArgumentException("Plano de tratamento não informado.");
+        }
+        if (sessoes == null || sessoes.isEmpty()) {
+            throw new IllegalArgumentException("Nenhuma sessão para agendar.");
+        }
+        try (Connection conn = DataSourceManager.getSql2o().beginTransaction()) {
+            // Trava o plano até o commit: o saldo lido abaixo é o mesmo que
+            // outra recepção veria, evitando estourar as sessões previstas.
+            conn.createQuery(QueryLoader.get("plano.lock"))
+                    .addParameter("id", planoId)
+                    .executeScalar(Integer.class);
+            PlanoTratamento plano = conn.createQuery(QueryLoader.get("plano.get"))
+                    .addParameter("id", planoId)
+                    .executeAndFetchFirst(PlanoTratamento.class);
+            if (plano == null) {
+                throw new IllegalArgumentException("Plano de tratamento não encontrado.");
+            }
+            if (!plano.isAtivo()) {
+                throw new IllegalStateException("O plano " + plano.getTitulo()
+                        + " não está ativo e não pode receber novas sessões.");
+            }
+            if (plano.getSessoesPrevistas() != null && sessoes.size() > plano.getSaldoParaAgendar()) {
+                throw new IllegalStateException("O plano " + plano.getTitulo()
+                        + " tem apenas " + plano.getSaldoParaAgendar()
+                        + " sessão(ões) disponível(is) para agendamento.");
+            }
+            for (Sessao sessao : sessoes) {
+                if (sessao.getCliente() == null || sessao.getProfissional() == null
+                        || sessao.getModalidade() == null) {
+                    throw new IllegalArgumentException(
+                            "Operação cancelada: cliente, profissional e modalidade são obrigatórios.");
+                }
+                // Todas as sessões do lote pertencem ao plano pedido.
+                sessao.setPlano(plano);
+                validarPlanoDaSessao(conn, sessao);
+                validarConflitoAgenda(conn, sessao, null);
+                conn.createQuery(QueryLoader.get("sessao.create")).bind(sessao).executeUpdate();
+            }
             conn.commit();
         }
     }
@@ -335,6 +408,19 @@ public class SessaoService {
         Modalidade modalidade = getModalidadeById(sessao.getModalidadeId());
         int capacidade = (modalidade != null && modalidade.getCapacidadeSimultanea() != null)
                 ? modalidade.getCapacidadeSimultanea() : 1;
+
+        // O paciente não pode estar em dois lugares ao mesmo tempo — vale
+        // mesmo quando os profissionais são diferentes.
+        Long mesmoCliente = conn.createQuery(QueryLoader.get("sessao.verificarConflitoCliente"))
+                .addParameter("clienteId", sessao.getClienteId())
+                .addParameter("dataHoraInicio", sessao.getDataHoraInicio())
+                .addParameter("dataHoraFim", sessao.getDataHoraFim())
+                .addParameter("sessaoId", sessaoExcluir)
+                .executeScalar(Long.class);
+
+        if (mesmoCliente != null && mesmoCliente > 0) {
+            throw new IllegalStateException("O cliente já possui outra sessão neste horário.");
+        }
 
         Long outrasModalidades = conn.createQuery(QueryLoader.get("sessao.verificarConflitoOutraModalidade"))
                 .addParameter("profissionalId", sessao.getProfissionalId())

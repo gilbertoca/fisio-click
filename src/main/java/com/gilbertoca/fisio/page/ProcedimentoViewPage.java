@@ -1,6 +1,9 @@
 package com.gilbertoca.fisio.page;
 
+import com.gilbertoca.fisio.model.Modalidade;
 import com.gilbertoca.fisio.model.Procedimento;
+import com.gilbertoca.fisio.model.enums.ProcedimentoSituacao;
+import com.gilbertoca.fisio.service.ModalidadeService;
 import com.gilbertoca.fisio.service.ProcedimentoService;
 import java.util.List;
 import java.util.Map;
@@ -8,7 +11,9 @@ import org.apache.click.control.AbstractLink;
 import org.apache.click.control.ActionLink;
 import org.apache.click.control.Column;
 import org.apache.click.control.Form;
+import org.apache.click.control.Option;
 import org.apache.click.control.PageLink;
+import org.apache.click.control.Select;
 import org.apache.click.control.Table;
 import org.apache.click.control.TablePaginator;
 import org.apache.click.dataprovider.DataProvider;
@@ -27,6 +32,7 @@ public class ProcedimentoViewPage extends AuthenticatedPage {
     private static final long serialVersionUID = 1L;
 
     private final ProcedimentoService procedimentoService = new ProcedimentoService();
+    private final ModalidadeService modalidadeService = new ModalidadeService();
     private Form form = new Form("formTable");
     private Table table = new Table("table");
     private PageLink editLink = new PageLink("edit", "Editar", ProcedimentoEditPage.class);
@@ -48,10 +54,22 @@ public class ProcedimentoViewPage extends AuthenticatedPage {
         table.addColumn(codigoCol);
 
         Column modalidadeCol = new Column("modalidade.nome", "Modalidade");
-        modalidadeCol.setFilterBy("modalidade.nome");
+        Select modalidadeSelect = new Select();
+        modalidadeSelect.add(new Option("", "Todas"));
+        for (Modalidade modalidade : modalidadeService.getAllLikeNome(null)) {
+            modalidadeSelect.add(new Option(modalidade.getNome(), modalidade.getNome()));
+        }
+        modalidadeCol.setFilterField(modalidadeSelect);
         table.addColumn(modalidadeCol);
 
-        table.addColumn(new Column("situacao", "Situação"));
+        Column situacaoCol = new Column("situacao", "Situação");
+        Select situacaoSelect = new Select();
+        situacaoSelect.add(new Option("", "Todas"));
+        for (ProcedimentoSituacao situacao : ProcedimentoSituacao.values()) {
+            situacaoSelect.add(new Option(situacao.name(), situacao.toString()));
+        }
+        situacaoCol.setFilterField(situacaoSelect);
+        table.addColumn(situacaoCol);
 
         Column actionsCol = new Column("actions", "Ações");
         // Sem propriedade "actions": ordenar por esta coluna estouraria no
@@ -77,7 +95,8 @@ public class ProcedimentoViewPage extends AuthenticatedPage {
                 return procedimentoService.getAllFiltrado(
                         filters.get("nome"),
                         filters.get("codigo"),
-                        filters.get("modalidade.nome"));
+                        filters.get("modalidade.nome"),
+                        filters.get("situacao"));
             }
         });
 

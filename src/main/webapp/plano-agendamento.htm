@@ -1,0 +1,46 @@
+<article id="plano-agendamento">
+    <header>
+        <h1>Agendar sessões do plano</h1>
+    </header>
+
+    #if($plano)
+    <div class="card">
+        <h2>$!plano.titulo</h2>
+        <table>
+            <tbody>
+                <tr>
+                    <th scope="row">Cliente</th><td>$!plano.cliente.nome</td>
+                    <th scope="row">Profissional</th><td>$!plano.profissional.nome</td>
+                </tr>
+                <tr>
+                    <th scope="row">Modalidade</th><td>$!plano.modalidade.nome</td>
+                    <th scope="row">Situação</th><td><mark>$!plano.situacao</mark></td>
+                </tr>
+                <tr>
+                    <th scope="row">Previstas</th><td>$!plano.sessoesPrevistas</td>
+                    <th scope="row">Realizadas + faltas</th><td>$plano.sessoesConsumidas</td>
+                </tr>
+                <tr>
+                    <th scope="row">Já agendadas</th><td>$plano.sessoesPendentes</td>
+                    <th scope="row">Disponível para agendar</th>
+                    <td><strong>#if($plano.sessoesPrevistas)$plano.saldoParaAgendar#else sem limite#end</strong></td>
+                </tr>
+            </tbody>
+        </table>
+        #if($plano.diagnosticoFuncional)
+        <p><small><strong>Diagnóstico funcional:</strong> $!plano.diagnosticoFuncional</small></p>
+        #end
+    </div>
+
+    <div class="card">
+        <h2>Novas sessões</h2>
+        <p>
+            <small>As sessões serão criadas como Tratamento, já vinculadas a este
+            plano. A geração respeita o saldo do pacote e os conflitos de agenda
+            do profissional: se um horário estiver ocupado, o lote inteiro é
+            cancelado.</small>
+        </p>
+        $form
+    </div>
+    #end
+</article>

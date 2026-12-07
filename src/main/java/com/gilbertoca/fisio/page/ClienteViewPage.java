@@ -2,12 +2,16 @@ package com.gilbertoca.fisio.page;
 
 import org.apache.click.control.AbstractLink;
 import org.apache.click.control.Column;
+import org.apache.click.control.Decorator;
 import org.apache.click.control.Form;
+import org.apache.click.control.Option;
+import org.apache.click.control.Select;
 import org.apache.click.control.Table;
 import org.apache.click.dataprovider.DataProvider;
 import org.apache.click.extras.control.LinkDecorator;
 
 import java.util.List;
+import org.apache.click.Context;
 import org.apache.click.control.ActionLink;
 import org.apache.click.control.PageLink;
 import org.apache.click.control.TablePaginator;
@@ -48,6 +52,21 @@ public class ClienteViewPage extends AuthenticatedPage {
 
         table.addColumn(new Column("telefone", "Telefone"));
 
+        Column situacaoCol = new Column("situacao", "Situação");
+        Select situacaoSelect = new Select();
+        situacaoSelect.add(new Option("", "Todas"));
+        situacaoSelect.add(new Option("ATIVO", "Ativo / Em atendimento"));
+        situacaoSelect.add(new Option("INATIVO", "Inativo"));
+        situacaoCol.setFilterField(situacaoSelect);
+        situacaoCol.setDecorator(new Decorator() {
+            @Override
+            public String render(Object row, Context context) {
+                String situacao = ((Cliente) row).getSituacao();
+                return "INATIVO".equals(situacao) ? "Inativo" : "Ativo";
+            }
+        });
+        table.addColumn(situacaoCol);
+
         Column actionsCol = new Column("actions", "Ações");
         // Sem propriedade "actions": ordenar por esta coluna estouraria no
         // PropertyService. Padrão do EditTable canônico: ações nunca ordenável.
@@ -74,7 +93,8 @@ public class ClienteViewPage extends AuthenticatedPage {
             @Override
             public List<Cliente> getData() {
                 Map<String, String> filters = table.getFilters(); // Returns {"nome" -> "John"}
-                List<Cliente> all = clienteService.getAllLikeNome(filters.get("nome"));
+                List<Cliente> all = clienteService.getAllFiltrado(
+                        filters.get("nome"), filters.get("situacao"));
                 return all;
             }
         });

@@ -156,8 +156,19 @@ public class SessaoServiceTest {
         sessaoService.create(sessao1);
 
         // Segundo agendamento em conflito para o mesmo profissional (Interseção às 16:30)
+        // Outro cliente: o conflito aqui é do PROFISSIONAL, não do paciente.
+        Integer outroClienteId;
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            outroClienteId = conn.createQuery(
+                    "INSERT INTO fisio.cliente (nome, cpf, dt_nascimento, telefone, cliente_situacao) "
+                    + "VALUES ('Outro Paciente Conflito', '33344455566', '1992-04-04', '8699003344', 'ATIVO')", true)
+                    .executeUpdate().getKey(Integer.class);
+        }
+        Cliente outro = new Cliente();
+        outro.setId(outroClienteId);
+
         Sessao sessaoConflitante = new Sessao();
-        sessaoConflitante.setCliente(c);
+        sessaoConflitante.setCliente(outro);
         sessaoConflitante.setProfissional(p);
         sessaoConflitante.setModalidade(m);
         sessaoConflitante.setDataHoraInicio(horarioBase.plusMinutes(30));
@@ -464,9 +475,17 @@ public class SessaoServiceTest {
         Sessao segundo = novaSessaoGrupo(clienteGrupo2Id, pilatesId, slot);
         sessaoService.create(segundo);
 
-        // Paciente 3 no mesmo slot: grupo cheio
+        // Paciente 3 no mesmo slot: grupo cheio (cliente distinto — o mesmo
+        // paciente repetido no slot já seria conflito do paciente)
+        Integer clienteGrupo3Id;
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            clienteGrupo3Id = conn.createQuery(
+                    "INSERT INTO fisio.cliente (nome, cpf, dt_nascimento, telefone, cliente_situacao) "
+                    + "VALUES ('Terceiro Grupo', '88888888888', '1992-03-03', '8699003344', 'ATIVO')", true)
+                    .executeUpdate().getKey(Integer.class);
+        }
         try {
-            Sessao terceiro = novaSessaoGrupo(clienteId, pilatesId, slot);
+            Sessao terceiro = novaSessaoGrupo(clienteGrupo3Id, pilatesId, slot);
             sessaoService.create(terceiro);
             fail("Deveria bloquear o terceiro paciente do grupo de capacidade 2.");
         } catch (IllegalStateException ex) {
@@ -475,7 +494,7 @@ public class SessaoServiceTest {
 
         // Overlap com modalidade diferente (RPG, individual) no mesmo slot: conflito
         try {
-            Sessao rpgSobreposto = novaSessaoGrupo(clienteId, idModalidade, slot);
+            Sessao rpgSobreposto = novaSessaoGrupo(clienteGrupo3Id, idModalidade, slot);
             sessaoService.create(rpgSobreposto);
             fail("Deveria bloquear overlap com outra modalidade.");
         } catch (IllegalStateException ex) {

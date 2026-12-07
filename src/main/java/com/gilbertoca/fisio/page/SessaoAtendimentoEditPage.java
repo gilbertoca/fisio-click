@@ -313,6 +313,7 @@ public class SessaoAtendimentoEditPage extends AuthenticatedPage {
             }
             addModel("planoEditavel", Boolean.valueOf(planoSessaoEditavel()));
             addModel("podeEditarProntuario", Boolean.valueOf(podeEditarProntuario()));
+            addModel("podeEditarPlano", Boolean.valueOf(temPermissao("plano_tratamento:editar")));
         }
         popularCondutas();
         aplicarEstadoDaTela();

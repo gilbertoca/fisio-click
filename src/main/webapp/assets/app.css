@@ -176,6 +176,18 @@ table#table span.disabled img {
     margin: 0;
 }
 
+/* Plano de tratamento no painel do cliente: cada ciclo é um bloco separado
+   por uma linha, sem aninhar cards. */
+.plano-item + .plano-item {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-muted);
+}
+
+.plano-item h3 {
+    margin-bottom: var(--space-2);
+}
+
 /* Login: coluna estreita e centrada — o formulário não estica na largura
    toda em telas grandes. No mobile o max-width não interfere (100%). */
 #login {

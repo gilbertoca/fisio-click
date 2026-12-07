@@ -1,0 +1,44 @@
+<article id="minha-agenda">
+    <header>
+        <h1>Minha agenda</h1>
+    </header>
+
+    #if($semVinculo)
+    <div class="card">
+        <p><mark>Seu usuário não está vinculado a um profissional.</mark></p>
+        <p><small>A agenda pessoal mostra apenas as sessões do profissional
+        ligado ao usuário. Para a visão de toda a clínica, use a agenda de
+        atendimentos.</small></p>
+        <form method="get" action="$context/sessao-atendimento-view.htm">
+            <button>Ver toda a agenda</button>
+        </form>
+    </div>
+    #else
+    <div class="card">
+        <div class="painel-acao">
+            <a href="$context/minha-agenda.htm?periodo=$periodo&amp;data=$dataAnterior">◀ Anterior</a>
+            ·
+            <a href="$context/minha-agenda.htm?periodo=$periodo&amp;data=$hoje">Hoje</a>
+            ·
+            <a href="$context/minha-agenda.htm?periodo=$periodo&amp;data=$dataProxima">Próximo ▶</a>
+            &nbsp;|&nbsp;
+            #if($periodo == "semana")
+            <a href="$context/minha-agenda.htm?periodo=dia&amp;data=$data">Dia</a> ·
+            <strong>Semana</strong>
+            #else
+            <strong>Dia</strong> ·
+            <a href="$context/minha-agenda.htm?periodo=semana&amp;data=$data">Semana</a>
+            #end
+        </div>
+
+        <h2>$!profissional.nome — $periodoLabel de $inicioLabel a $fimLabel</h2>
+        <p><small>$total sessão(ões) no período.</small></p>
+
+        #if($sessoes && !$sessoes.isEmpty())
+        $formTable
+        #else
+        <p><small>Nenhuma sessão agendada para este período.</small></p>
+        #end
+    </div>
+    #end
+</article>

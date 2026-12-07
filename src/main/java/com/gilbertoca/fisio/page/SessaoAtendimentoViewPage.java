@@ -2,6 +2,7 @@ package com.gilbertoca.fisio.page;
 
 import com.gilbertoca.fisio.model.Sessao;
 import com.gilbertoca.fisio.model.enums.SessaoSituacao;
+import com.gilbertoca.fisio.model.enums.SessaoTipo;
 import com.gilbertoca.fisio.service.SessaoService;
 import java.util.List;
 import java.util.Map;
@@ -9,7 +10,9 @@ import org.apache.click.Context;
 import org.apache.click.control.AbstractLink;
 import org.apache.click.control.Column;
 import org.apache.click.control.Form;
+import org.apache.click.control.Option;
 import org.apache.click.control.PageLink;
+import org.apache.click.control.Select;
 import org.apache.click.control.Table;
 import org.apache.click.control.TablePaginator;
 import org.apache.click.dataprovider.DataProvider;
@@ -87,11 +90,23 @@ public class SessaoAtendimentoViewPage extends AuthenticatedPage {
         table.addColumn(modalidadeCol);
 
         Column tipoCol = new Column("sessaoTipo", "Tipo");
+        Select tipoSelect = new Select();
+        tipoSelect.add(new Option("", "Todos"));
+        for (SessaoTipo tipo : SessaoTipo.values()) {
+            tipoSelect.add(new Option(tipo.name(), tipo.toString()));
+        }
+        // A propriedade da linha é "sessaoTipo", mas o service lê a chave "tipo".
         tipoCol.setFilterBy("tipo");
+        tipoCol.setFilterField(tipoSelect);
         table.addColumn(tipoCol);
 
         Column situacaoCol = new Column("situacao", "Situação");
-        situacaoCol.setFilterBy("situacao");
+        Select situacaoSelect = new Select();
+        situacaoSelect.add(new Option("", "Todas"));
+        for (SessaoSituacao situacao : SessaoSituacao.values()) {
+            situacaoSelect.add(new Option(situacao.name(), situacao.toString()));
+        }
+        situacaoCol.setFilterField(situacaoSelect);
         table.addColumn(situacaoCol);
 
         Column actionsCol = new Column("actions", "Ações");

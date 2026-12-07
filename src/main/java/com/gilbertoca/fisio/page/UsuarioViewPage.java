@@ -1,6 +1,8 @@
 package com.gilbertoca.fisio.page;
 
+import com.gilbertoca.fisio.model.Papel;
 import com.gilbertoca.fisio.model.Usuario;
+import com.gilbertoca.fisio.service.PapelService;
 import com.gilbertoca.fisio.service.UsuarioService;
 import java.util.List;
 import java.util.Map;
@@ -9,7 +11,9 @@ import org.apache.click.control.AbstractLink;
 import org.apache.click.control.Column;
 import org.apache.click.control.Decorator;
 import org.apache.click.control.Form;
+import org.apache.click.control.Option;
 import org.apache.click.control.PageLink;
+import org.apache.click.control.Select;
 import org.apache.click.control.Table;
 import org.apache.click.control.TablePaginator;
 import org.apache.click.dataprovider.DataProvider;
@@ -27,6 +31,7 @@ public class UsuarioViewPage extends AuthenticatedPage {
     private static final long serialVersionUID = 1L;
 
     private final UsuarioService usuarioService = new UsuarioService();
+    private final PapelService papelService = new PapelService();
     private Form form = new Form("formTable");
     private Table table = new Table("table");
     private PageLink editLink = new PageLink("edit", "Editar", UsuarioEditPage.class);
@@ -50,10 +55,23 @@ public class UsuarioViewPage extends AuthenticatedPage {
         Column papelCol = new Column("nomesPapeis", "Papel");
         // Agregado do LISTAGG: não ordena (não é coluna da tabela).
         papelCol.setSortable(false);
+        Select papelSelect = new Select();
+        papelSelect.add(new Option("", "Todos"));
+        for (Papel papel : papelService.getAll()) {
+            papelSelect.add(new Option(papel.getNome(), papel.getNome()));
+        }
+        // O filtro é o papel (EXISTS na query), não o texto agregado da coluna.
+        papelCol.setFilterBy("papel");
+        papelCol.setFilterField(papelSelect);
         table.addColumn(papelCol);
 
         Column ativoCol = new Column("ativo", "Ativo");
         ativoCol.setSortable(false);
+        Select ativoSelect = new Select();
+        ativoSelect.add(new Option("", "Todos"));
+        ativoSelect.add(new Option("true", "SIM"));
+        ativoSelect.add(new Option("false", "NÃO"));
+        ativoCol.setFilterField(ativoSelect);
         // Boolean cru ("true"/"false") não é língua de gente: SIM/NÃO, PT.
         ativoCol.setDecorator(new Decorator() {
             @Override
@@ -79,7 +97,8 @@ public class UsuarioViewPage extends AuthenticatedPage {
             public List<Usuario> getData() {
                 Map<String, String> filters = table.getFilters();
                 return usuarioService.getAllLike(
-                        filters.get("nome"), filters.get("username"));
+                        filters.get("nome"), filters.get("username"),
+                        filters.get("papel"), filters.get("ativo"));
             }
         });
 

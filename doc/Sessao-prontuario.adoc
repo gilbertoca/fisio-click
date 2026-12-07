@@ -78,3 +78,40 @@ Para evitar a duplicidade de informações durante o atendimento e garantir a in
 * *Objetivo:* Permitir o acompanhamento estruturado de pacotes de fisioterapia (ex.: 10 ou 20 sessões) e ciclos recorrentes de Pilates Clínico (ex.: 8 ou 12 aulas/mês) sob um mesmo objetivo terapêutico.
 * *Vínculo Agenda ↔ Plano:* Ao agendar um bloco de sessões de um pacote ou mensalidade, todas as sessões apontam para o mesmo `plano_id`, permitindo à interface exibir o saldo consumido (`REALIZADA` + `FALTOU` descontada) frente ao total definido em `plano_tratamento.sessoes_previstas`.
 * *Independência Financeira:* O agrupamento clínico (`plano_tratamento`) é independente do agrupamento financeiro (`faturamento`). Um plano de 20 sessões pode ser faturado em duas faturas mensais de 10 sessões, e um pacote financeiro de 10 sessões pode ser consumido ao longo de um único plano clínico sem acoplamento rígido entre as tabelas.
+
+=== Fluxo Operacional: do pedido ao plano
+
+. *Recepção* cadastra o cliente (se novo) e agenda a `AVALIACAO` — ainda sem plano (RN04/RN05).
+. *Profissional* atende a avaliação, registra o prontuário se necessário e abre o `plano_tratamento` com diagnóstico, objetivos e sessões previstas. Ao finalizar, a avaliação consome uma das sessões previstas (RN01/RN06).
+. *Recepção* abre o painel do cliente, no card *Planos de tratamento*, e escolhe *Agendar sessões*.
+. Na tela de agendamento em lote, cliente, profissional, modalidade e plano vêm travados; a recepção define data inicial, dias da semana, horário e quantidade.
+. O sistema gera a recorrência e grava o lote em uma única transação. O limite é `previstas - (realizadas + faltas) - agendadas`; se qualquer horário conflitar, o lote inteiro é cancelado.
+. Cada sessão nasce `TRATAMENTO`/`AGENDADA` com o mesmo `plano_id`.
+
+Sessões avulsas continuam sendo agendadas pela tela normal da agenda, com `plano_id = NULL` (RN04).
+
+=== Agenda e conflitos de horário
+
+A agenda é validada em três frentes, sempre dentro da mesma transação do
+agendamento (individual ou em lote):
+
+. *Profissional:* o mesmo profissional não pode ter dois atendimentos
+  sobrepostos, ainda que de modalidades diferentes.
+. *Cliente:* o mesmo paciente não pode estar em dois atendimentos no mesmo
+  horário, mesmo que os profissionais sejam diferentes.
+. *Turma:* uma modalidade com `capacidade_simultanea` maior que 1 aceita até
+  esse número de pacientes distintos no mesmo slot; o excedente é bloqueado
+  com aviso de "Grupo cheio". Sessões de grupo são identificadas pelo mesmo
+  profissional, modalidade e janela de horário.
+
+*Limitação conhecida — sala/consultório:* o modelo atual não possui entidade
+`sala`. O controle de ocupação é feito por profissional e pela capacidade da
+modalidade (turma), não por sala física. Duas turmas diferentes no mesmo
+horário não são bloqueadas por "sala cheia". Uma fase futura pode introduzir
+`fisio.sala` (nome, capacidade) e vincular sessão/modalidade à sala, com
+validação de ocupação por sala e horário.
+
+*Minha agenda:* o profissional logado (`usuario.profissional_id`) vê apenas
+as sessões dele, por dia ou por semana, com navegação anterior/hoje/próximo.
+Usuários sem vínculo profissional (administrador, gerente, recepção) usam a
+agenda completa em `sessao-atendimento-view.htm`.

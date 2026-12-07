@@ -81,7 +81,54 @@
         #end
     </div>
 
-    ## Card 3: as sessões — o registro dinâmico, listagem de verdade.
+    ## Card 3: os planos de tratamento (episódios/ciclos). O plano nasce na
+    ## avaliação; a recepção agenda as sessões a partir dele, com cliente,
+    ## profissional e modalidade travados. O botão só aparece para quem tem
+    ## sessao:adicionar e o plano está ATIVO.
+    <div class="card">
+        <h2>Planos de tratamento</h2>
+        #if($planos && !$planos.isEmpty())
+        #foreach($plano in $planos)
+        <div class="plano-item">
+            <h3>$!plano.titulo <small>— $!plano.situacao</small></h3>
+            <p><small>$!plano.profissional.nome · $!plano.modalidade.nome</small></p>
+            #if($plano.diagnosticoFuncional)
+            <p><small><strong>Diagnóstico funcional:</strong> $!plano.diagnosticoFuncional</small></p>
+            #end
+            <p>
+                <small>
+                    Previstas: $!plano.sessoesPrevistas ·
+                    Realizadas: $!plano.sessoesRealizadas ·
+                    Faltas: $!plano.sessoesFaltas ·
+                    Agendadas: $!plano.sessoesAgendadas
+                    #if($plano.sessoesPrevistas) · Disponível para agendar: $plano.saldoParaAgendar #end
+                </small>
+            </p>
+            #if($plano.ativo && $podeEditarPlano)
+            <form method="get" action="$context/plano-tratamento-edit.htm">
+                <input type="hidden" name="id" value="$!plano.id">
+                <button>Editar plano</button>
+            </form>
+            #end
+            #if($plano.ativo && $podeAgendarSessao)
+            #if(!$plano.sessoesPrevistas || $plano.saldoParaAgendar > 0)
+            <form method="get" action="$context/plano-agendamento.htm">
+                <input type="hidden" name="planoId" value="$!plano.id">
+                <button>Agendar sessões</button>
+            </form>
+            #else
+            <p><small>Pacote completo: nenhuma sessão disponível para agendar.</small></p>
+            #end
+            #end
+        </div>
+        #end
+        #else
+        <p><small>Nenhum plano de tratamento. O plano é aberto na avaliação,
+        na sala de atendimento, e agrupa as sessões do ciclo.</small></p>
+        #end
+    </div>
+
+    ## Card 4: as sessões — o registro dinâmico, listagem de verdade.
     <div class="card">
         <h2>Sessões (agendadas e atendidas)</h2>
         $formTable

@@ -31,6 +31,7 @@ public class PlanoTratamento implements Serializable {
     private PlanoSituacao situacao;
     private Integer sessoesRealizadas;
     private Integer sessoesFaltas;
+    private Integer sessoesAgendadas;
 
     public PlanoTratamento() {
         this.situacao = PlanoSituacao.ATIVO;
@@ -68,11 +69,22 @@ public class PlanoTratamento implements Serializable {
     public void setSessoesRealizadas(Integer sessoesRealizadas) { this.sessoesRealizadas = sessoesRealizadas; }
     public Integer getSessoesFaltas() { return sessoesFaltas; }
     public void setSessoesFaltas(Integer sessoesFaltas) { this.sessoesFaltas = sessoesFaltas; }
+    public Integer getSessoesAgendadas() { return sessoesAgendadas; }
+    public void setSessoesAgendadas(Integer sessoesAgendadas) { this.sessoesAgendadas = sessoesAgendadas; }
 
     /** Sessões que consomem o pacote: realizadas + faltas (RN06). */
     public int getSessoesConsumidas() {
         return (sessoesRealizadas != null ? sessoesRealizadas : 0)
                 + (sessoesFaltas != null ? sessoesFaltas : 0);
+    }
+
+    /**
+     * Sessões já ocupando o pacote sem consumi-lo: agendadas, confirmadas ou
+     * em andamento. Elas entram no limite do agendamento em lote para não
+     * prometer mais horários do que o plano prevê.
+     */
+    public int getSessoesPendentes() {
+        return sessoesAgendadas != null ? sessoesAgendadas : 0;
     }
 
     /** Saldo restante do pacote; null quando o plano não tem total previsto. */
@@ -81,6 +93,17 @@ public class PlanoTratamento implements Serializable {
             return null;
         }
         return Math.max(0, sessoesPrevistas - getSessoesConsumidas());
+    }
+
+    /**
+     * Quantas sessões ainda podem ser agendadas: saldo menos o que já está
+     * pendente na agenda. Null quando o plano não tem total previsto.
+     */
+    public Integer getSaldoParaAgendar() {
+        if (sessoesPrevistas == null) {
+            return null;
+        }
+        return Math.max(0, sessoesPrevistas - getSessoesConsumidas() - getSessoesPendentes());
     }
 
     public boolean isAtivo() {

@@ -1,0 +1,62 @@
+<article id="plano-tratamento-edit">
+    <header>
+        <h1>Plano de tratamento#if($plano) — $!plano.cliente.nome#end</h1>
+    </header>
+
+    #if($plano)
+    <div class="card">
+        <h2>$!plano.titulo</h2>
+        <table>
+            <tbody>
+                <tr>
+                    <th scope="row">Cliente</th><td>$!plano.cliente.nome</td>
+                    <th scope="row">Situação</th><td><mark>$!plano.situacao</mark></td>
+                </tr>
+                <tr>
+                    <th scope="row">Profissional</th><td>$!plano.profissional.nome</td>
+                    <th scope="row">Modalidade</th><td>$!plano.modalidade.nome</td>
+                </tr>
+                <tr>
+                    <th scope="row">Início</th><td>$!plano.dtInicio</td>
+                    <th scope="row">Fim</th><td>$!plano.dtFim</td>
+                </tr>
+                <tr>
+                    <th scope="row">Progresso</th>
+                    <td colspan="3">
+                        #if($plano.sessoesPrevistas)
+                        $!plano.sessoesConsumidas / $!plano.sessoesPrevistas sessões
+                        (realizadas: $!plano.sessoesRealizadas, faltas: $!plano.sessoesFaltas,
+                        agendadas: $!plano.sessoesAgendadas)
+                        — saldo $!plano.saldo · disponível para agendar: $!plano.saldoParaAgendar
+                        #else
+                        $!plano.sessoesRealizadas realizadas, $!plano.sessoesFaltas faltas,
+                        $!plano.sessoesAgendadas agendadas
+                        #end
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    #if($planoEditavel)
+    <div class="card">
+        <h2>Editar plano</h2>
+        <p>
+            <small>O encerramento é uma mudança de situação: escolha
+            <strong>Concluído</strong> na alta ou <strong>Interrompido</strong>
+            no abandono/encerramento antecipado. A data de fim é gravada
+            automaticamente.</small>
+        </p>
+        $form
+    </div>
+    #else
+    <div class="card">
+        <p><mark>Este plano já está encerrado e não pode mais ser alterado.</mark></p>
+        <form method="get" action="$context/cliente-sessao-view.htm">
+            <input type="hidden" name="id" value="$!plano.clienteId">
+            <button>Voltar ao painel do cliente</button>
+        </form>
+    </div>
+    #end
+    #end
+</article>

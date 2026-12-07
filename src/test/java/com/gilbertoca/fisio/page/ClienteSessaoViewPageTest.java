@@ -22,6 +22,7 @@ public class ClienteSessaoViewPageTest {
     private static Integer clienteId;
     private static Integer sessaoAgendadaId;
     private static Integer sessaoRealizadaId;
+    private static Integer planoId;
 
     @BeforeClass
     public static void setUpBeforeClass() {
@@ -83,6 +84,21 @@ public class ClienteSessaoViewPageTest {
                     .addParameter("modalidadeId", idModalidade)
                     .executeUpdate().getKey(Integer.class);
 
+            // Plano do ciclo: o painel mostra o card e a recepção agenda por ele.
+            Integer prontuarioId = conn.createQuery(
+                    "INSERT INTO fisio.prontuario (cliente_id) VALUES (:clienteId)", true)
+                    .addParameter("clienteId", clienteId)
+                    .executeUpdate().getKey(Integer.class);
+            planoId = conn.createQuery(
+                    "INSERT INTO fisio.plano_tratamento (prontuario_id, profissional_id, modalidade_id, titulo, "
+                    + "diagnostico_funcional, sessoes_previstas, dt_inicio, plano_situacao) "
+                    + "VALUES (:prontuarioId, :profissionalId, :modalidadeId, 'Plano do painel', "
+                    + "'Diagnóstico do painel', 10, CURRENT_DATE, 'ATIVO')", true)
+                    .addParameter("prontuarioId", prontuarioId)
+                    .addParameter("profissionalId", idProfissional)
+                    .addParameter("modalidadeId", idModalidade)
+                    .executeUpdate().getKey(Integer.class);
+
             conn.commit();
         }
     }
@@ -118,6 +134,14 @@ public class ClienteSessaoViewPageTest {
         assertTrue("Cada sessão deveria ter link para a sala de atendimento.",
                 html.contains("sessao-atendimento-edit.htm?id=" + sessaoAgendadaId)
                         && html.contains("sessao-atendimento-edit.htm?id=" + sessaoRealizadaId));
+        assertTrue("O card de planos de tratamento deveria aparecer no painel.",
+                html.contains("Planos de tratamento") && html.contains("Plano do painel"));
+        assertTrue("O plano ativo deveria oferecer o agendamento em lote.",
+                html.contains("plano-agendamento.htm")
+                        && html.contains("name=\"planoId\" value=\"" + planoId + "\""));
+        assertTrue("O plano ativo deveria oferecer a edição dedicada.",
+                html.contains("plano-tratamento-edit.htm")
+                        && html.contains("name=\"id\" value=\"" + planoId + "\""));
     }
 
     /** GET sem id navega de volta: sem painel, sem tabela. */

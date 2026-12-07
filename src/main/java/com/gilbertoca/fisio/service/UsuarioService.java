@@ -54,10 +54,26 @@ public class UsuarioService {
     /** Listagem da tela (sem credenciais), filtros por nome/username
      * opcionais (LIKE) e os papéis agregados (LISTAGG) para a coluna. */
     public List<Usuario> getAllLike(String nome, String username) {
+        return getAllLike(nome, username, null, null);
+    }
+
+    /**
+     * Listagem de usuários filtrada pelas colunas: nome, username, papel
+     * (nome do papel, via EXISTS no vínculo) e ativo (SIM/NÃO).
+     */
+    public List<Usuario> getAllLike(String nome, String username, String papel, String ativo) {
+        Boolean ativoBool = null;
+        if ("true".equalsIgnoreCase(ativo)) {
+            ativoBool = Boolean.TRUE;
+        } else if ("false".equalsIgnoreCase(ativo)) {
+            ativoBool = Boolean.FALSE;
+        }
         try (Connection conn = DataSourceManager.getSql2o().open()) {
             return conn.createQuery(QueryLoader.get("usuario.getAllLike"))
                     .addParameter("nome", nome == null || nome.isBlank() ? null : "%" + nome + "%")
                     .addParameter("username", username == null || username.isBlank() ? null : "%" + username + "%")
+                    .addParameter("papel", papel == null || papel.isBlank() ? null : papel.trim())
+                    .addParameter("ativo", ativoBool)
                     .executeAndFetch(Usuario.class);
         }
     }

@@ -54,6 +54,14 @@
     #if($plano && !$planoEditavel)
     <div class="card">
         <h2>Plano de tratamento</h2>
+        #if($podeEditarPlano && $plano.ativo)
+        <div class="painel-acao">
+            <form method="get" action="$context/plano-tratamento-edit.htm">
+                <input type="hidden" name="id" value="$!plano.id">
+                <button>Editar plano</button>
+            </form>
+        </div>
+        #end
         <table>
             <tbody>
                 <tr>
@@ -71,10 +79,12 @@
                     <td colspan="3">
                         #if($plano.sessoesPrevistas)
                         $!plano.sessoesConsumidas / $!plano.sessoesPrevistas sessões
-                        (realizadas: $!plano.sessoesRealizadas, faltas: $!plano.sessoesFaltas)
-                        — saldo $!plano.saldo
+                        (realizadas: $!plano.sessoesRealizadas, faltas: $!plano.sessoesFaltas,
+                        agendadas: $!plano.sessoesAgendadas)
+                        — saldo $!plano.saldo · disponível para agendar: $!plano.saldoParaAgendar
                         #else
-                        $!plano.sessoesRealizadas realizadas, $!plano.sessoesFaltas faltas
+                        $!plano.sessoesRealizadas realizadas, $!plano.sessoesFaltas faltas,
+                        $!plano.sessoesAgendadas agendadas
                         #end
                     </td>
                 </tr>
