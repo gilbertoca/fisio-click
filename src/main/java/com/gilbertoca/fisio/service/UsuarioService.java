@@ -93,6 +93,32 @@ public class UsuarioService {
         }
     }
 
+    /** Profissional já vinculado a OUTRO usuário? (constraint do V5.) */
+    public boolean profissionalEmUso(Integer profissionalId, Integer idExcluido) {
+        if (profissionalId == null) {
+            return false;
+        }
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            Long count = conn.createQuery(QueryLoader.get("usuario.countByProfissional"))
+                    .addParameter("profissionalId", profissionalId)
+                    .addParameter("id", idExcluido)
+                    .executeScalar(Long.class);
+            return count != null && count > 0;
+        }
+    }
+
+    /** Conta vinculada ao profissional (null se ele ainda não tem acesso). */
+    public Usuario getByProfissional(Integer profissionalId) {
+        if (profissionalId == null) {
+            return null;
+        }
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            return conn.createQuery(QueryLoader.get("usuario.getByProfissional"))
+                    .addParameter("profissionalId", profissionalId)
+                    .executeAndFetchFirst(Usuario.class);
+        }
+    }
+
     /**
      * Cria o usuário: hash PBKDF2 da senha + papéis, TUDO numa transação —
      * ou o usuário nasce completo ou não nasce. Devolve o id gerado.

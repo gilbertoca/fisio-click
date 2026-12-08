@@ -1,8 +1,11 @@
 package com.gilbertoca.fisio.page;
 
+import com.gilbertoca.fisio.model.Papel;
+import com.gilbertoca.fisio.model.Profissional;
 import com.gilbertoca.fisio.model.Usuario;
 import com.gilbertoca.fisio.service.AuthorizationService;
 import com.gilbertoca.fisio.service.PapelService;
+import com.gilbertoca.fisio.service.ProfissionalService;
 import com.gilbertoca.fisio.service.UsuarioService;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +41,14 @@ public class UsuarioEditPage extends AuthenticatedPage {
     final HiddenField idField = new HiddenField("id", Integer.class);
     @Bindable
     protected Integer id;
+    /** Atalho da ficha do profissional: pré-seleciona o vínculo na criação. */
+    @Bindable
+    protected Integer profissionalId;
+    /** Atalho da ficha: nome e e-mail para adiantar o cadastro do acesso. */
+    @Bindable
+    protected String nomeInicial;
+    @Bindable
+    protected String emailInicial;
     final Form form = new Form("form");
 
     final TextField nome;
@@ -48,9 +59,17 @@ public class UsuarioEditPage extends AuthenticatedPage {
     final Select papel;
     /** SIM/NÃO: a conta desativada preserva o cadastro (não há excluir). */
     final Select ativo;
+    /**
+     * Vínculo opcional com a ficha clínica. Obrigatório quando o papel é
+     * Profissional; vazio para os papéis administrativos. A unicidade
+     * (um profissional ↔ um usuário) é garantida no banco (V5) e conferida
+     * aqui com mensagem amável.
+     */
+    final Select profissional;
 
     private final UsuarioService usuarioService = new UsuarioService();
     private final PapelService papelService = new PapelService();
+    private final ProfissionalService profissionalService = new ProfissionalService();
     private final AuthorizationService authorizationService = new AuthorizationService();
 
     public UsuarioEditPage() {
@@ -64,8 +83,13 @@ public class UsuarioEditPage extends AuthenticatedPage {
         senha = new PasswordField("senha", "Senha:");
         papel = new Select("papel", "Papel:");
         papel.add(new Option("", "-- Selecione --"));
-        for (com.gilbertoca.fisio.model.Papel p : papelService.getAll()) {
+        for (Papel p : papelService.getAll()) {
             papel.add(new Option(String.valueOf(p.getId()), p.getNome()));
+        }
+        profissional = new Select("profissional", "Profissional:");
+        profissional.add(new Option("", "-- Nenhum --"));
+        for (Profissional p : profissionalService.getAllLikeNome(null)) {
+            profissional.add(new Option(String.valueOf(p.getId()), p.getNome()));
         }
         ativo = new Select("ativo", "Ativo:");
         ativo.add(new Option("true", "SIM"));
@@ -77,6 +101,7 @@ public class UsuarioEditPage extends AuthenticatedPage {
         cardLogin.add(senha);
         cardLogin.add(email);
         cardLogin.add(papel);
+        cardLogin.add(profissional);
         cardLogin.add(ativo);
         form.add(cardLogin);
         form.add(new Submit("save", "Salvar", this, "onSaveClick"));
@@ -93,6 +118,20 @@ public class UsuarioEditPage extends AuthenticatedPage {
     @Override
     public void onGet() {
         if (id == null) {
+            // Atalho "criar acesso" vindo da ficha do profissional: chega
+            // com profissionalId na query string e já abre o papel
+            // Profissional pré-selecionado. Nome/e-mail da ficha adiantam
+            // o preenchimento (o usuário ainda ajusta antes de salvar).
+            if (profissionalId != null) {
+                selecionarProfissional(profissionalId);
+                selecionarPapelProfissional();
+            }
+            if (nomeInicial != null && !nomeInicial.isBlank()) {
+                nome.setValue(nomeInicial.trim());
+            }
+            if (emailInicial != null && !emailInicial.isBlank()) {
+                email.setValue(emailInicial.trim());
+            }
             return;
         }
         Usuario usuario = usuarioService.get(id);
@@ -107,7 +146,7 @@ public class UsuarioEditPage extends AuthenticatedPage {
         nome.setValue(usuario.getNome());
         username.setValue(usuario.getUsername());
         email.setValue(usuario.getEmail());
-        List<com.gilbertoca.fisio.model.Papel> papeis = usuarioService.getPapeis(id);
+        List<Papel> papeis = usuarioService.getPapeis(id);
         if (!papeis.isEmpty()) {
             // No select simples, o Option renderiza "selected" contra o
             // value do campo (Option.render) — value E selectedValues.
@@ -115,9 +154,48 @@ public class UsuarioEditPage extends AuthenticatedPage {
             papel.setValue(papelId);
             papel.setSelectedValues(List.of(papelId));
         }
+        if (usuario.getProfissional() != null && usuario.getProfissional().getId() != null) {
+            selecionarProfissional(usuario.getProfissional().getId());
+        }
         String valorAtivo = String.valueOf(usuario.isAtivo());
         ativo.setValue(valorAtivo);
         ativo.setSelectedValues(List.of(valorAtivo));
+    }
+
+    /** Marca o profissional no select (value + selectedValues, como no papel). */
+    private void selecionarProfissional(Integer idProfissional) {
+        String valor = String.valueOf(idProfissional);
+        profissional.setValue(valor);
+        profissional.setSelectedValues(List.of(valor));
+    }
+
+    /** Pré-seleciona o papel "Profissional" (id varia com o seed). */
+    private void selecionarPapelProfissional() {
+        for (Papel p : papelService.getAll()) {
+            if ("Profissional".equalsIgnoreCase(p.getNome())) {
+                String valor = String.valueOf(p.getId());
+                papel.setValue(valor);
+                papel.setSelectedValues(List.of(valor));
+                return;
+            }
+        }
+    }
+
+    private Papel papelPorId(Integer papelId) {
+        for (Papel p : papelService.getAll()) {
+            if (p.getId().equals(papelId)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    private Integer profissionalSelecionadoId() {
+        List<String> valores = profissional.getSelectedValues();
+        if (valores.isEmpty() || valores.get(0).isBlank()) {
+            return null;
+        }
+        return Integer.valueOf(valores.get(0));
     }
 
     /**
@@ -153,6 +231,27 @@ public class UsuarioEditPage extends AuthenticatedPage {
         }
         Integer papelId = Integer.valueOf(valoresPapel.get(0));
 
+        // Vínculo clínico: obrigatório para o papel Profissional, proibido
+        // nos papéis administrativos (o vínculo alimenta "Minha agenda" e o
+        // painel do profissional). Um profissional ↔ um usuário (V5).
+        Papel papelSelecionado = papelPorId(papelId);
+        boolean ehProfissional = papelSelecionado != null
+                && "Profissional".equalsIgnoreCase(papelSelecionado.getNome());
+        Integer profissionalIdSelecionado = profissionalSelecionadoId();
+        if (ehProfissional && profissionalIdSelecionado == null) {
+            form.setError("Selecione o profissional vinculado a este usuário.");
+            return true;
+        }
+        if (!ehProfissional && profissionalIdSelecionado != null) {
+            form.setError("O vínculo com profissional só se aplica ao papel Profissional.");
+            return true;
+        }
+        if (profissionalIdSelecionado != null
+                && usuarioService.profissionalEmUso(profissionalIdSelecionado, id)) {
+            form.setError("Este profissional já está vinculado a outro usuário.");
+            return true;
+        }
+
         // Senha: obrigatória NA CRIAÇÃO; na edição, vazio = manter a atual.
         String senhaPura = senha.getValue();
         if (id == null && (senhaPura == null || senhaPura.isBlank())) {
@@ -171,6 +270,11 @@ public class UsuarioEditPage extends AuthenticatedPage {
         usuario.setUsername(username.getValue().trim());
         usuario.setEmail(email.getValue());
         usuario.setAtivo(Boolean.parseBoolean(ativo.getValue()));
+        if (profissionalIdSelecionado != null) {
+            Profissional vinculado = new Profissional();
+            vinculado.setId(profissionalIdSelecionado);
+            usuario.setProfissional(vinculado);
+        }
         List<Integer> papeisIds = List.of(papelId);
 
         // O PRG volta para a PRÓPRIA tela (CredBem): o card Permissões

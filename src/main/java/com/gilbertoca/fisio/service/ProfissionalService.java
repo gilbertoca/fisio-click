@@ -23,9 +23,10 @@ public class ProfissionalService {
         }
     }
 
-    public void create(Profissional profissional) {
+    public Integer create(Profissional profissional) {
         try (Connection conn = DataSourceManager.getSql2o().open()) {
-            conn.createQuery(QueryLoader.get("profissional.create")).bind(profissional).executeUpdate();
+            return conn.createQuery(QueryLoader.get("profissional.create"), true)
+                    .bind(profissional).executeUpdate().getKey(Integer.class);
         }
     }
 
@@ -47,7 +48,7 @@ public class ProfissionalService {
                     .executeScalar(Long.class);
             if (dependentes != null && dependentes > 0) {
                 throw new IllegalStateException(
-                        "Profissional não pode ser excluído: existem sessões vinculadas a ele.");
+                        "Profissional não pode ser excluído: existem sessões ou um usuário vinculado a ele.");
             }
             conn.createQuery(QueryLoader.get("profissional.delete"))
                     .addParameter("id", id)

@@ -23,6 +23,10 @@ import org.sql2o.Connection;
 public class UsuarioEditPageTest {
 
     private static MockContainer container;
+    private static Integer profissionalLivreId;
+    private static Integer profissionalOcupadoId;
+    private static Integer profissionalAdministrativoId;
+    private static Integer profissionalAtalhoId;
 
     @BeforeClass
     public static void setUpBeforeClass() {
@@ -39,6 +43,22 @@ public class UsuarioEditPageTest {
                     .executeUpdate();
         }
 
+        // Profissionais para os cenários de vínculo (cada teste usa o seu
+        // para não depender da ordem de execução).
+        try (Connection conn = DataSourceManager.getSql2o().beginTransaction()) {
+            profissionalLivreId = criarProfissional(conn, "Dra. Vínculo Livre", "10010010010", "CREFITO-L");
+            profissionalOcupadoId = criarProfissional(conn, "Dr. Vínculo Ocupado", "20020020020", "CREFITO-O");
+            profissionalAdministrativoId = criarProfissional(conn, "Dr. Vínculo Administrativo", "30030030030", "CREFITO-A");
+            profissionalAtalhoId = criarProfissional(conn, "Dr. Vínculo Atalho", "40040040040", "CREFITO-T");
+            // Conta já dona do profissional "ocupado" (unique do V5).
+            conn.createQuery(
+                    "INSERT INTO fisio.usuario (nome, username, email, senha, salt, ativo, profissional_id) "
+                    + "VALUES ('Dono do Acesso', 'donoacesso', 'dono@fisioclin.com', 'x', 'x', TRUE, :profissionalId)")
+                    .addParameter("profissionalId", profissionalOcupadoId)
+                    .executeUpdate();
+            conn.commit();
+        }
+
         container = new MockContainer("src/main/webapp");
         container.start();
 
@@ -47,6 +67,16 @@ public class UsuarioEditPageTest {
         admin.setId(1);
         admin.setUsername("admin");
         container.getSession().setAttribute(AuthenticatedPage.SESSION_USER, admin);
+    }
+
+    private static Integer criarProfissional(Connection conn, String nome, String cpf, String registro) {
+        return conn.createQuery(
+                "INSERT INTO fisio.profissional (nome, cpf, dt_nascimento, email, telefone, registro_numero, registro_orgao) "
+                + "VALUES (:nome, :cpf, '1980-01-01', 'prof@fisioclin.com', '8688888000', :registro, 'CREFITO-3')", true)
+                .addParameter("nome", nome)
+                .addParameter("cpf", cpf)
+                .addParameter("registro", registro)
+                .executeUpdate().getKey(Integer.class);
     }
 
     @AfterClass
@@ -264,5 +294,109 @@ public class UsuarioEditPageTest {
             assertEquals("O Ativo SIM deve ser gravado como true.",
                     Boolean.TRUE, ativo);
         }
+    }
+
+    @Test
+    public void deveCriarUsuarioProfissionalComOVinculoGravado() {
+        novoGet();
+        UsuarioEditPage page = container.testPage(UsuarioEditPage.class);
+        page.nome.setValue("Profissional Vinculado");
+        page.username.setValue("profvinculado");
+        page.email.setValue("profvinculado@fisioclin.com");
+        page.senha.setValue("senha123");
+        page.papel.setSelectedValues(java.util.List.of("4")); // Profissional
+        page.profissional.setSelectedValues(java.util.List.of(profissionalLivreId.toString()));
+
+        page.onSaveClick();
+
+        assertNull("O vínculo válido não pode gerar erro.", page.form.getError());
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            Integer gravado = conn.createQuery(
+                    "SELECT profissional_id FROM fisio.usuario WHERE username = 'profvinculado'")
+                    .executeScalar(Integer.class);
+            assertEquals("O usuário deve nascer amarrado ao profissional escolhido.",
+                    profissionalLivreId, gravado);
+        }
+    }
+
+    @Test
+    public void deveExigirProfissionalQuandoOPapelEhProfissional() {
+        novoGet();
+        UsuarioEditPage page = container.testPage(UsuarioEditPage.class);
+        page.nome.setValue("Profissional Sem Ficha");
+        page.username.setValue("profsemficha");
+        page.email.setValue("profsemficha@fisioclin.com");
+        page.senha.setValue("senha123");
+        page.papel.setSelectedValues(java.util.List.of("4"));
+        // Nenhum profissional selecionado.
+
+        page.onSaveClick();
+
+        assertEquals("Papel Profissional exige o vínculo clínico.",
+                "Selecione o profissional vinculado a este usuário.", page.form.getError());
+        try (Connection conn = DataSourceManager.getSql2o().open()) {
+            Long count = conn.createQuery(
+                    "SELECT COUNT(*) FROM fisio.usuario WHERE username = 'profsemficha'")
+                    .executeScalar(Long.class);
+            assertEquals("Sem vínculo o usuário não pode ser gravado.",
+                    Long.valueOf(0), count);
+        }
+    }
+
+    @Test
+    public void deveRecusarVinculoEmPapelAdministrativo() {
+        novoGet();
+        UsuarioEditPage page = container.testPage(UsuarioEditPage.class);
+        page.nome.setValue("Operador Com Ficha");
+        page.username.setValue("operadorficha");
+        page.email.setValue("operadorficha@fisioclin.com");
+        page.senha.setValue("senha123");
+        page.papel.setSelectedValues(java.util.List.of("3")); // Operador
+        page.profissional.setSelectedValues(java.util.List.of(profissionalAdministrativoId.toString()));
+
+        page.onSaveClick();
+
+        assertEquals("O vínculo só vale para o papel Profissional.",
+                "O vínculo com profissional só se aplica ao papel Profissional.",
+                page.form.getError());
+    }
+
+    @Test
+    public void deveRecusarProfissionalJaVinculadoAOutroUsuario() {
+        novoGet();
+        UsuarioEditPage page = container.testPage(UsuarioEditPage.class);
+        page.nome.setValue("Segundo Dono");
+        page.username.setValue("segundodono");
+        page.email.setValue("segundodono@fisioclin.com");
+        page.senha.setValue("senha123");
+        page.papel.setSelectedValues(java.util.List.of("4"));
+        page.profissional.setSelectedValues(java.util.List.of(profissionalOcupadoId.toString()));
+
+        page.onSaveClick();
+
+        assertEquals("O vínculo é 1:1 (constraint do V5).",
+                "Este profissional já está vinculado a outro usuário.", page.form.getError());
+    }
+
+    @Test
+    public void devePreSelecionarProfissionalEPapelNoAtalhoDaFicha() {
+        novoGet();
+        container.getRequest().setParameter("profissionalId", profissionalAtalhoId.toString());
+        container.getRequest().setParameter("nomeInicial", "Dra. Atalho");
+        container.getRequest().setParameter("emailInicial", "atalho@fisioclin.com");
+
+        UsuarioEditPage page = container.testPage(UsuarioEditPage.class);
+
+        assertEquals("O atalho da ficha deve pré-selecionar o profissional.",
+                profissionalAtalhoId.toString(), page.profissional.getValue());
+        assertEquals("E já abrir no papel Profissional.", "4", page.papel.getValue());
+        assertEquals("O nome da ficha deve vir preenchido.",
+                "Dra. Atalho", page.nome.getValue());
+        assertEquals("O e-mail da ficha deve vir preenchido.",
+                "atalho@fisioclin.com", page.email.getValue());
+        assertTrue("A opção vazia precisa existir (Click trata a 1ª opção como default).",
+                page.profissional.getOptionList().stream()
+                        .anyMatch(o -> o instanceof org.apache.click.control.Option
+                                && "".equals(((org.apache.click.control.Option) o).getValue())));
     }
 }

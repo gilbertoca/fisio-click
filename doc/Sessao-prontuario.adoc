@@ -115,3 +115,26 @@ validação de ocupação por sala e horário.
 as sessões dele, por dia ou por semana, com navegação anterior/hoje/próximo.
 Usuários sem vínculo profissional (administrador, gerente, recepção) usam a
 agenda completa em `sessao-atendimento-view.htm`.
+
+=== Vínculo usuário ↔ profissional
+
+A FK vive no usuário (`usuario.profissional_id`): o vínculo é opcional para a
+maioria dos papéis e **obrigatório** para o papel *Profissional*, que é quem
+usa "Minha agenda" e o painel do profissional. Cada profissional tem no
+máximo um usuário (constraint `usuario_profissional_key`, V5).
+
+Fluxo recomendado:
+
+. A recepção/admin cadastra a ficha do profissional — sem exigir login.
+. Na própria ficha, *Salvar e criar acesso* grava e abre a manutenção de
+  usuário com o profissional e o papel *Profissional* pré-selecionados e
+  nome/e-mail da ficha já preenchidos.
+. Se o profissional já tem conta, o mesmo botão (*Salvar e abrir acesso*)
+  leva à edição dessa conta — não se cria um segundo login.
+. A tela de usuário também permite escolher o profissional manualmente em
+  qualquer inclusão/edição; o sistema recusa profissional já vinculado e
+  vínculo em papel administrativo.
+
+Desativar o usuário (`ativo = NÃO`) remove o acesso sem apagar o histórico.
+A exclusão do profissional é bloqueada quando existe sessão ou usuário
+vinculado a ele.

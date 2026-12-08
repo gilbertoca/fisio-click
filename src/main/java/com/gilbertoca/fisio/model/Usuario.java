@@ -55,6 +55,8 @@ public class Usuario implements Serializable {
 
     public Profissional getProfissional() { return profissional; }
     public void setProfissional(Profissional profissional) { this.profissional = profissional; }
+    /** FK simples para o bind/insert do sql2o (null = sem vínculo). */
+    public Integer getProfissionalId() { return profissional != null ? profissional.getId() : null; }
 
     public List<Papel> getPapeis() { return papeis; }
     public void setPapeis(List<Papel> papeis) { this.papeis = papeis; }

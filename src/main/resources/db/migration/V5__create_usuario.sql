@@ -35,6 +35,10 @@ CREATE TABLE fisio.usuario (
     profissional_id INT            REFERENCES fisio.profissional(profissional_id)
 );
 ALTER TABLE fisio.usuario ADD CONSTRAINT usuario_username_key UNIQUE (username);
+-- Um profissional pode ter no máximo um usuário (login) vinculado.
+-- NULLs múltiplos continuam permitidos: usuários sem vínculo (admin,
+-- gerente, recepção) não disputam a constraint.
+ALTER TABLE fisio.usuario ADD CONSTRAINT usuario_profissional_key UNIQUE (profissional_id);
 
 -- Junção usuário↔papel: PK composta, um usuário pode acumular papéis.
 CREATE TABLE fisio.usuario_papel (
