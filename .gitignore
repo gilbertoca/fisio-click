@@ -6,3 +6,4 @@
 *.p12
 !src/main/config/data/fisio.p12
 dependency-reduced-pom.xml
+src/main/config/data/*.trace.db
