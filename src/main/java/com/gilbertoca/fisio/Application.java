@@ -106,7 +106,10 @@ public class Application {
         if (blank(keyStore)) {
             server.addConnector(connector(server, port, new HttpConnectionFactory(httpConfig)));
         } else {
-            httpConfig.addCustomizer(new SecureRequestCustomizer());
+            SecureRequestCustomizer src = new SecureRequestCustomizer();
+            src.setSniRequired(false);
+            src.setSniHostCheck(false);
+            httpConfig.addCustomizer(src);
             Path keyStoreFile = Paths.get(keyStore);
             if (!keyStoreFile.isAbsolute()) {
                 keyStoreFile = appHome.resolve(keyStoreFile);
@@ -116,6 +119,7 @@ public class Application {
                         "tls.keystore definido, mas tls.password/TLS_PASSWORD não foi informado.");
             }
             SslContextFactory.Server ssl = new SslContextFactory.Server();
+            ssl.setSniRequired(false);
             ssl.setKeyStorePath(keyStoreFile.toString());
             ssl.setKeyStorePassword(keyStorePassword);
             ssl.setKeyStoreType("PKCS12");
